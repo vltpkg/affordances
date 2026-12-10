@@ -138,6 +138,7 @@ check() { # <dir> <label> <gate> <next build flag or ""> [preset token]
 }
 
 echo "md: $tarball"
+echo "     next 16.4.6, react 19.2.6: pinned by this script for its app, not from the repo's lockfile"
 echo "in:  $work"
 for variant in plain gate; do
   gate=0
