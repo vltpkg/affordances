@@ -182,6 +182,26 @@ test('confirm actions ask the person, then resend with confirm: true', async () 
   ])
 })
 
+test('a confirmed retry goes to the page that asked, even after navigating while deciding', async () => {
+  let approve: ((ok: boolean) => void) | undefined
+  const affordances = createAffordances({
+    path: '/orders?id=1',
+    confirm: () => new Promise<boolean>((resolve) => (approve = resolve)),
+  })
+  const delta = affordances.call('placeOrder', {})
+  await settle()
+  affordances.setPath('/orders?id=2')
+  approve?.(true)
+  await delta
+  // a call started after navigating goes to the new page
+  await affordances.call('addToCart')
+  expect(posts().map((p) => [p.url, JSON.parse(p.body as string).confirm ?? false])).toEqual([
+    ['/orders?id=1', false],
+    ['/orders?id=1', true],
+    ['/orders?id=2', false],
+  ])
+})
+
 test('a declined confirm sends nothing more', async () => {
   const affordances = createAffordances({ path: '/checkout', confirm: () => false })
   const delta = await affordances.call('placeOrder', {})

@@ -81,8 +81,8 @@ export const createAffordances = ({
     if (!controller.signal.aborted) set({ graph })
   }
 
-  const post = (body: object, { via }: CallOptions) =>
-    fetch(endpoint(path), {
+  const post = (url: string, body: object, { via }: CallOptions) =>
+    fetch(url, {
       method: 'POST',
       headers: {
         'content-type': MEDIA_TYPE,
@@ -93,9 +93,11 @@ export const createAffordances = ({
     }).then((response) => response.json() as Promise<Delta>)
 
   const call = async (action: string, input?: unknown, options: CallOptions = {}) => {
-    let delta = await post({ action, input }, options)
+    // the page this call is for: a person who navigates while deciding approved this page's action, not the next one's
+    const url = endpoint(path)
+    let delta = await post(url, { action, input }, options)
     if (delta.error?.code === 'confirm_required' && (await confirm(delta.error.message)))
-      delta = await post({ action, input, confirm: true }, options)
+      delta = await post(url, { action, input, confirm: true }, options)
     set({ lastDelta: delta })
     onDelta?.(delta)
     await load().catch(() => {})
