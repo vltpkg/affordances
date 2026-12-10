@@ -146,6 +146,33 @@ export type AffordancesOptions<Session> = {
   redirect?: (to: string) => never
 }
 
+// an action's ui path: its input validated, the caller's session from the request, run as via 'ui', and its
+// redirect() turned into the framework's. for an adapter's own server function to call; no http route reaches it,
+// since an endpoint for it would first need the same-origin check next's server actions give
+export const invokeFromUi = async (
+  action: AnyAction,
+  input: unknown,
+  {
+    request,
+    redirect,
+  }: {
+    // the current request, or how to get it: read only once the input is valid
+    request?: Request | (() => Request | Promise<Request>)
+    redirect?: (to: string) => never
+  } = {},
+) => {
+  const meta = action[AFFORDANCES]
+  const valid = await validate(meta.input, input)
+  const current = typeof request === 'function' ? await request() : request
+  const session = current && meta.auth ? await meta.auth(current) : null
+  try {
+    return await meta.run(valid, { session, request: current, via: 'ui' })
+  } catch (error) {
+    if (error instanceof RedirectSignal && redirect) redirect(error.to)
+    throw error
+  }
+}
+
 export const createAffordances = <Session = never>(options: AffordancesOptions<Session> = {}) => {
   const defineAction = <Schema extends StandardSchemaV1, Output, State extends Entities = Entities>(
     config: ActionConfig<Schema, Output, Session, State>,
@@ -153,17 +180,8 @@ export const createAffordances = <Session = never>(options: AffordancesOptions<S
     if (!config.expose && process.env.NODE_ENV !== 'production')
       console.warn(`[affordances] ${config.name} has no \`expose\`, so agents can't reach it`)
 
-    const action = async (...args: unknown[]) => {
-      const input = await validate(config.input, inputOf(args))
-      const request = await options.request?.()
-      const session = request && options.auth ? await options.auth(request) : null
-      try {
-        return await config.run(input, { session, request, via: 'ui' })
-      } catch (error) {
-        if (error instanceof RedirectSignal && options.redirect) options.redirect(error.to)
-        throw error
-      }
-    }
+    const action = async (...args: unknown[]) =>
+      invokeFromUi(defined, inputOf(args), { request: options.request, redirect: options.redirect })
     const { jsonSchema, state: _state, ...rest } = config
     const meta: ActionMeta = {
       ...(rest as unknown as ActionMeta),
@@ -171,10 +189,11 @@ export const createAffordances = <Session = never>(options: AffordancesOptions<S
       outputSchema: config.output && toJsonSchema(config.output),
       auth: options.auth as Auth<unknown> | undefined,
     }
-    return Object.assign(action, { [AFFORDANCES]: meta }) as unknown as Action<
+    const defined = Object.assign(action, { [AFFORDANCES]: meta }) as unknown as Action<
       StandardSchemaV1.InferInput<Schema>,
       Output
     >
+    return defined
   }
 
   const defineState = <State extends Entities>(

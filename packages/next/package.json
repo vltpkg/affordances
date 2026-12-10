@@ -42,8 +42,7 @@
   },
   "dependencies": {
     "@affordances/core": "workspace:*",
-    "@affordances/protocol": "workspace:*",
-    "oxc-parser": "^0.156.0"
+    "@affordances/protocol": "workspace:*"
   },
   "devDependencies": {
     "next": "^16.5.1",
