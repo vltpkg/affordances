@@ -350,3 +350,23 @@ test("a call can name another page's action: it goes to that page's endpoint", a
   await affordances.call('removeItem', { sku: 'M' }, { via: 'ui' })
   expect(posts().map((p) => p.url)).toEqual(['/api/', '/api/cart'])
 })
+
+test('a named page must be a path on this site: never a url, //host or backslash, and nothing is sent', async () => {
+  const affordances = createAffordancesClient({ path: '/cart' })
+  for (const path of [
+    'https://evil.test/',
+    '//evil.test/',
+    '/\\evil.test/',
+    '\\\\evil.test/',
+    'evil.test/',
+    '',
+    'javascript:alert(1)',
+    '/a\\b',
+  ])
+    await expect(affordances.call('subscribe', {}, { via: 'ui', path })).rejects.toThrow(
+      "call's path must be a path on this site",
+    )
+  expect(posts()).toEqual([])
+  await affordances.call('subscribe', {}, { via: 'ui', path: '/?from=footer' })
+  expect(posts().map((p) => p.url)).toEqual(['/?from=footer'])
+})

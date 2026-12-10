@@ -111,6 +111,12 @@ export const createAffordancesClient = ({
   }
 
   const call = async (action: string, input?: unknown, options: CallOptions = {}) => {
+    // a named page must be this site's: a path, never a url or a protocol-relative //host, and no backslash, which a
+    // browser reads as a slash
+    if (options.path !== undefined && !/^\/(?!\/)[^\\]*$/.test(options.path))
+      throw new TypeError(
+        `call's path must be a path on this site, starting with one /: ${options.path}`,
+      )
     // the page this call is for, fixed now: a person who navigates while deciding approved this page's action, not the
     // next one's
     const url = endpoint(options.path ?? path)
