@@ -1218,6 +1218,7 @@
     "workspace~apps+tanstack-start-example react": "prod ^19.3.1 ~npm~react@19.3.1",
     "workspace~apps+tanstack-start-example zod": "prod ^4.6.7 ~npm~zod@4.6.7",
     "workspace~apps+tanstack-start-example @affordances/example-store": "prod workspace:* workspace~packages+example-store",
+    "workspace~apps+tanstack-start-example @affordances/md": "prod workspace:* workspace~packages+md",
     "workspace~apps+tanstack-start-example @affordances/ui": "prod workspace:* workspace~packages+ui",
     "workspace~packages+cli @effect/platform-node": "dev 4.1.0 ~npm~@effect+platform-node@4.1.0~peer.ef00b57fff5a53f1",
     "workspace~packages+cli effect": "dev 4.1.0 ~npm~effect@4.1.0",
