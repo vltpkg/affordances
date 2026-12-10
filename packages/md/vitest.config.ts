@@ -14,14 +14,22 @@ export default defineConfig({
   resolve: { alias },
   test: {
     projects: [
-      { resolve: { alias }, test: { name: 'core', setupFiles: ['test/core-path.ts'] } },
+      {
+        resolve: { alias },
+        test: {
+          name: 'core',
+          setupFiles: ['test/core-path.ts'],
+          // vitest.frameworks.config.ts runs these, under astro's vite config
+          exclude: ['test/frameworks/**', '**/node_modules/**'],
+        },
+      },
       // the same suite on the tree pipeline; md-core's own tests choose their paths, so they run once
       {
         resolve: { alias },
         test: {
           name: 'tree',
           setupFiles: ['test/tree-path.ts'],
-          exclude: ['test/convert/core/**', '**/node_modules/**'],
+          exclude: ['test/convert/core/**', 'test/frameworks/**', '**/node_modules/**'],
         },
       },
     ],

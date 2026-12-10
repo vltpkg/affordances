@@ -1,4 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "test"]
+  "include": ["src", "test"],
+  // the astro components, and the tests that render them, are astro-check's (tsconfig.astro.json): tsc can't read .astro
+  "exclude": ["src/astro", "test/frameworks"]
 }

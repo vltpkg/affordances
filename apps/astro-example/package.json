@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@affordances/example-store": "workspace:*",
+    "@affordances/md": "workspace:*",
     "@affordances/ui": "workspace:*",
     "@astrojs/node": "^11.2.0",
     "@astrojs/react": "^7.1.10",

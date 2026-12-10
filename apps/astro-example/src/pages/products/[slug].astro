@@ -1,5 +1,6 @@
 ---
 import type { GetStaticPaths } from 'astro'
+import { AgentText } from '@affordances/md/astro'
 import { related } from '@affordances/example-store/content'
 import { getProduct, listProducts } from '@affordances/example-store/store'
 import { Crumbs } from '@/components/crumbs'
@@ -76,9 +77,10 @@ const { reviews, care, shipping, focus } = loadProductContent(slug)
         <div class="grid grid-cols-[7rem_1fr] gap-4 border-b py-2.5">
           <dt class="text-muted-foreground">SKU</dt>
           <dd class="flex flex-wrap gap-x-3 font-mono text-xs leading-5">
-            {/* the gap separates them on screen */}
-            {/* seam (P2-md): <AgentText md={the SKUs joined with ', '}> wraps these, so agents get a list */}
-            {product.variants.map((v) => <span>{v.sku}</span>)}
+            {/* the gap separates them on screen; agents get a list */}
+            <AgentText md={product.variants.map((v) => v.sku).join(', ')}>
+              {product.variants.map((v) => <span>{v.sku}</span>)}
+            </AgentText>
           </dd>
         </div>
       </dl>
