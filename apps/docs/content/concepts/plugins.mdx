@@ -9,7 +9,7 @@ The graph is one way for an agent to read a page: its entities and actions, as J
 
 A plugin is two pieces:
 
-- **A config wrapper.** It takes your Next config and returns it with its own rewrites and headers added. You pass it to `withAffordances` in `plugins`.
+- **A config wrapper.** It takes your framework's config (on Next.js, your Next config) and returns it with its own rewrites and headers added. You pass it to `withAffordances` in `plugins`.
 - **A route handler** under `/api/affordances/<name>`. The rewrites send the requests the plugin is for to it.
 
 The Markdown plugin is `md()` in the config and one line at `app/api/affordances/md/[[...path]]/route.ts`.

@@ -3,7 +3,7 @@ title: Expose
 description: Nothing reaches agents until an action says who may call it. expose is public, session, or confirm.
 ---
 
-`expose` decides whether an action is part of the protocol and who may call it. Without it, an action is an ordinary server action: it doesn't appear in graphs, the handler answers `not_found` for it, and `defineAction` warns in development.
+`expose` decides whether an action is part of the protocol and who may call it. Without it, an action is an ordinary function for your own UI: it doesn't appear in graphs, the handler answers `not_found` for it, and `defineAction` warns in development.
 
 | `expose`  | Who may call it                                                                     |
 | --------- | ----------------------------------------------------------------------------------- |
@@ -24,7 +24,7 @@ export const { defineAction, defineState } = createAffordances({
 })
 ```
 
-The resolver gets a `Request`. For agent calls, it's the real request, with its cookies and `Authorization` header. For server actions called from your UI, `@affordances/next` builds one from `headers()`.
+The resolver gets a `Request`. For agent calls, it's the real request, with its cookies and `Authorization` header. For calls from your own UI, the adapter builds one: `@affordances/next` builds it from `headers()`.
 
 Actions that need a session are still listed for callers without one, as `available: false` with the reason `Requires a session`. Calling one answers `unauthorized`.
 
