@@ -151,10 +151,11 @@ export const scanApp = (
 // pattern hasTwin and the Link rules share fits PUBLIC_BUDGET, which keeps the env value next inlines small too
 export const PUBLIC_ENV = 'AFFORDANCES_MD_PUBLIC'
 const PUBLIC_BUDGET = 2000
-export const scanPublic = (root: string): string[] => {
+// publicDir is public/ on next; vite's publicDir, which an app can move, elsewhere
+export const scanPublic = (root: string, publicDir = 'public'): string[] => {
   const fs = process.getBuiltinModule?.('node:fs')
   const path = process.getBuiltinModule?.('node:path')
-  const dir = path?.join(root, 'public')
+  const dir = path?.join(root, publicDir)
   if (!fs || !path || !dir || !fs.existsSync(dir)) return []
   const files: string[] = []
   const seen = new Set<string>()
