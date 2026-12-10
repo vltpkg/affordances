@@ -1,0 +1,84 @@
+---
+title: TanStack Start
+description: Add md to a TanStack Start app with a Vite plugin and one line in its server entry.
+---
+
+md works on TanStack Start (tested with 1.170), on Node (Nitro's default) and on Cloudflare Workers. Each page gets the same Markdown twin it gets on Next.js: `/cart.md`, or `/cart` requested with `Accept: text/markdown`, with the same [conversion](/docs/plugins/md/conversion), statuses and [caching](/docs/plugins/md/caching).
+
+## Setup
+
+Add `md()` to your Vite config, beside `tanstackStart()`:
+
+```ts title="vite.config.ts"
+import { md } from '@affordances/md/tanstack-start/vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import viteReact from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [tanstackStart(), md(), viteReact()],
+})
+```
+
+Then wrap your server entry's `fetch` with `withMd`. If your app has no `src/server.ts` yet, this is the whole file:
+
+```ts title="src/server.ts"
+import { withMd } from '@affordances/md/tanstack-start'
+import handler, { createServerEntry } from '@tanstack/react-start/server-entry'
+
+export default createServerEntry({ fetch: withMd(handler.fetch) })
+```
+
+`withMd` takes the handler's options as its second argument (`timeout`, `maxBytes`, `headers`, `append`, `linkTwins`), as [`createMdHandler`](/docs/plugins/md/setup) does on Next.js.
+
+## How it works
+
+- **Your routes:** `md()` reads them from the route tree TanStack Router generates (`src/routeTree.gen.ts`, or `generatedRouteTree` in `tsr.config.json`). Under `vite dev`, a route you add has its twin on its next request. A route with a server handler and no component, such as `llms.txt` below, is a server route: it's never given a twin or a `Link`. `$slug` is a dynamic page, `$` a catch-all, and an optional `{-$lang}` stands for the page with it and without it.
+- **Twins:** `withMd` answers `/x.md`, `/index.md` and `Accept: text/markdown` at the page's own URL, before your app sees the request. Every other request goes to your app as it was.
+- **`Link`:** each page's HTML gets `Link: </x.md>; rel="alternate"; type="text/markdown"` and `Vary: Accept`.
+- **Rendering:** md renders the page through the same `fetch`, in process. Your request middleware, `beforeLoad` and loaders run for a twin as they do for the page, with the caller's cookie and authorization. So a page gated there is gated for its Markdown too: a redirect to sign in, or a `notFound()`, is the twin's answer. There's no self-fetch over the network and no token, and there's nothing like Next.js's [`proxy.ts` setup](/docs/plugins/md/setup#with-a-proxyts) to add.
+- **Server functions:** Start's own `/_serverFn/…` requests are never md's.
+
+## llms.txt and llms-full.txt
+
+Each is a server route that calls md's handler:
+
+```ts title="src/routes/llms[.]txt.ts"
+import { createLlmsTxtHandler } from '@affordances/md/tanstack-start'
+import { createFileRoute } from '@tanstack/react-router'
+
+const llmsTxt = createLlmsTxtHandler({ summary: 'Studio goods in small runs.' })
+
+export const Route = createFileRoute('/llms.txt')({
+  server: { handlers: { GET: ({ request }) => llmsTxt(request) } },
+})
+```
+
+```ts title="src/routes/llms-full[.]txt.ts"
+import { createLlmsFullHandler } from '@affordances/md/tanstack-start'
+import { createFileRoute } from '@tanstack/react-router'
+
+const llmsFull = createLlmsFullHandler()
+
+export const Route = createFileRoute('/llms-full.txt')({
+  server: { handlers: { GET: ({ request }) => llmsFull(request) } },
+})
+```
+
+They take the options in [llms.txt](/docs/plugins/md/llms), and render each page through `withMd`, in process. Without `withMd` in `src/server.ts`, they fetch the pages over the network, get no Markdown, and the server says why.
+
+## Options
+
+`md()` takes the options it takes on Next.js, with path sources in the same syntax:
+
+- `link`, `true` by default: the `Link` header on each page.
+- `exclude`: URLs md leaves alone, as on [Next.js](/docs/plugins/md/setup#pages-md-leaves-alone). `md({ exclude: ['/account/:path*'] })` gives those pages no twin (`/account/orders.md` is a `404` and `Accept: text/markdown` a `406`, as without md), no `Link`, and no entry in either llms file.
+- `literalMd` and `aliases`: as on [Next.js](/docs/plugins/md/setup#pages-whose-url-ends-in-md).
+- `routeTree`: where the route tree is, from the project root, when it isn't where `tsr.config.json` or the router's default puts it.
+
+A source md can't read throws when Vite loads the config, not on the first request.
+
+## Not yet on TanStack Start
+
+- **`markdown.ts`:** a route's own [`markdown.ts`](/docs/plugins/md/markdown-file) is Next.js only for now. Every page is converted from its HTML.
+- **Static hosting:** a prerendered page that a host serves as a file, without your server, has no twin and no `Link`. On Nitro's Node server, the server still answers prerendered pages, so they work.
