@@ -235,8 +235,11 @@ export const md =
         ...(literalMd.length && { [LITERAL_ENV]: JSON.stringify(literalMd) }),
         ...(aliased.length && { [ALIASES_ENV]: JSON.stringify(aliased) }),
         // the token mdProxy's adopt and rewrite carry a gate's answer to the handler with: new on each build, and the same
-        // in every process of it, since next build loads the config before it starts its workers, which inherit its env
-        [ADOPT_ENV]: (process.env.AFFORDANCES_MD_ADOPT ??= crypto.randomUUID()),
+        // in every process of it, since next build loads the config before it starts its workers, which inherit its env.
+        // both bundlers inline it into the handler and the proxy where they spell it out. written by computed key: the
+        // route imports this entry, so webpack's DefinePlugin sees this line too, and would make process.env.NAME's
+        // write `"<token>" ??= ...`, which fails the build
+        [ADOPT_ENV]: (process.env[ADOPT_ENV] ??= crypto.randomUUID()),
       },
       rewrites: async () => {
         const user = normalize(await config.rewrites?.())
