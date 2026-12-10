@@ -1,18 +1,23 @@
-import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { useServerFn } from '@tanstack/react-start'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { MinusIcon, PlusIcon } from 'lucide-react'
+import { useState } from 'react'
+import { Affordance, useAffordances } from '@affordances/react'
 import { cn } from 'cn'
 import { buttonVariants } from '@affordances/ui/components/button'
 import { ProductArt } from '@/components/product-art'
 import { ProductList } from '@/components/product-list'
 import { SubmitButton } from '@/components/submit-button'
 import { Totals } from '@/components/totals'
-import { getCartPage, removeItem, updateQuantity } from '@/lib/cart.functions'
+import { getCartPage } from '@/lib/cart.functions'
 
 const Cart = () => {
-  const router = useRouter()
-  const update = useServerFn(updateQuantity)
-  const remove = useServerFn(removeItem)
+  const { call } = useAffordances()
+  const [error, setError] = useState<string>()
+  // a person's change, in UI mode; the provider's onDelta reruns the loaders
+  const change = async (action: 'updateQuantity' | 'removeItem', formData: FormData) => {
+    const delta = await call(action, Object.fromEntries(formData), { via: 'ui' })
+    setError(delta.ok ? undefined : delta.error?.message)
+  }
   const { cart, upsell } = Route.useLoaderData()
   if (!cart.count)
     return (
@@ -26,6 +31,11 @@ const Cart = () => {
 
   return (
     <div className="mt-8 grid gap-10 md:grid-cols-[minmax(0,1fr)_16rem] md:gap-12">
+      {error && (
+        <p role="alert" className="text-sm text-destructive md:col-span-2">
+          {error}
+        </p>
+      )}
       <ul className="border-t">
         {cart.items.map((item) => (
           <li
@@ -46,52 +56,46 @@ const Cart = () => {
                 <span className="font-mono text-xs">{item.sku}</span>
               </p>
               <div className="mt-3 flex items-center gap-2">
-                {/* seam (P1-graph): <Affordance action={updateQuantity} input={{ sku }}> wraps this form */}
-                <form
-                  // the pressed button's name and value come with the form data
-                  action={async (formData) => {
-                    await update({ data: formData })
-                    await router.invalidate()
-                  }}
-                  className="flex h-7 items-center rounded-md border"
-                >
-                  <input type="hidden" name="sku" value={item.sku} />
-                  <SubmitButton
-                    name="quantity"
-                    value={item.quantity - 1}
-                    variant="ghost"
-                    size="icon"
-                    disabled={item.quantity <= 1}
-                    aria-label={`One fewer ${item.name}`}
+                <Affordance name="updateQuantity" input={{ sku: item.sku }}>
+                  <form
+                    // the pressed button's name and value come with the form data
+                    action={(formData) => change('updateQuantity', formData)}
+                    className="flex h-7 items-center rounded-md border"
                   >
-                    <MinusIcon />
-                  </SubmitButton>
-                  <output className="w-6 text-center font-mono text-xs tabular-nums">
-                    {item.quantity}
-                  </output>
-                  <SubmitButton
-                    name="quantity"
-                    value={item.quantity + 1}
-                    variant="ghost"
-                    size="icon"
-                    disabled={item.quantity >= Math.min(item.stock, 10)}
-                    aria-label={`One more ${item.name}`}
-                  >
-                    <PlusIcon />
-                  </SubmitButton>
-                </form>
-                {/* seam (P1-graph): <Affordance action={removeItem} input={{ sku }}> wraps this form */}
-                <form
-                  action={async (formData) => {
-                    await remove({ data: formData })
-                    await router.invalidate()
-                  }}
-                >
-                  <input type="hidden" name="sku" value={item.sku} />
-                  <SubmitButton variant="ghost" className="text-muted-foreground">
-                    Remove
-                  </SubmitButton>
-                </form>
+                    <input type="hidden" name="sku" value={item.sku} />
+                    <SubmitButton
+                      name="quantity"
+                      value={item.quantity - 1}
+                      variant="ghost"
+                      size="icon"
+                      disabled={item.quantity <= 1}
+                      aria-label={`One fewer ${item.name}`}
+                    >
+                      <MinusIcon />
+                    </SubmitButton>
+                    <output className="w-6 text-center font-mono text-xs tabular-nums">
+                      {item.quantity}
+                    </output>
+                    <SubmitButton
+                      name="quantity"
+                      value={item.quantity + 1}
+                      variant="ghost"
+                      size="icon"
+                      disabled={item.quantity >= Math.min(item.stock, 10)}
+                      aria-label={`One more ${item.name}`}
+                    >
+                      <PlusIcon />
+                    </SubmitButton>
+                  </form>
+                </Affordance>
+                <Affordance name="removeItem" input={{ sku: item.sku }}>
+                  <form action={(formData) => change('removeItem', formData)}>
+                    <input type="hidden" name="sku" value={item.sku} />
+                    <SubmitButton variant="ghost" className="text-muted-foreground">
+                      Remove
+                    </SubmitButton>
+                  </form>
+                </Affordance>
               </div>
             </div>
             <p className="font-mono text-sm tabular-nums">{item.total}</p>

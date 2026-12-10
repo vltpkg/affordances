@@ -1,8 +1,9 @@
-import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
-import { useServerFn } from '@tanstack/react-start'
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { useState } from 'react'
+import { Affordance, useAffordances } from '@affordances/react'
 import { SubmitButton } from '@/components/submit-button'
 import { Totals } from '@/components/totals'
-import { getCheckout, placeOrder } from '@/lib/checkout.functions'
+import { getCheckout } from '@/lib/checkout.functions'
 
 const reassurance = [
   ['Delivery', 'Free standard shipping. Dispatched within 2 business days, arriving in 3–5.'],
@@ -12,9 +13,8 @@ const reassurance = [
 ]
 
 const Checkout = () => {
-  const router = useRouter()
-  // useServerFn follows the redirect the server function throws
-  const place = useServerFn(placeOrder)
+  const { call } = useAffordances()
+  const [error, setError] = useState<string>()
   const { cart } = Route.useLoaderData()
   if (!cart.count)
     return (
@@ -52,23 +52,26 @@ const Checkout = () => {
         <div className="mt-4">
           <Totals count={cart.count} total={cart.subtotal} />
         </div>
-        {/* seam (P1-graph): <Affordance action={placeOrder}> wraps this form */}
-        <form
-          action={async () => {
-            await place()
-            // the header's cart count is the root's loader data
-            await router.invalidate()
-          }}
-          className="mt-8"
-        >
-          <SubmitButton size="lg" className="h-9 w-full text-sm" disabled={!!short}>
-            Place order
-          </SubmitButton>
-        </form>
-        <p className="mt-3 text-sm text-muted-foreground">
-          {short
-            ? `Only ${short.stock} left of ${short.name}. Change the quantity in your cart.`
-            : 'This is a demo store. Placing an order reserves the stock, and nothing ships.'}
+        <Affordance name="placeOrder">
+          <form
+            // a person's own order, in UI mode: no confirm dialog, as a server action's. the provider's onDelta reruns
+            // the loaders (the header's count) and follows the redirect to the orders
+            action={async () => {
+              const delta = await call('placeOrder', {}, { via: 'ui' })
+              setError(delta.ok ? undefined : delta.error?.message)
+            }}
+            className="mt-8"
+          >
+            <SubmitButton size="lg" className="h-9 w-full text-sm" disabled={!!short}>
+              Place order
+            </SubmitButton>
+          </form>
+        </Affordance>
+        <p className="mt-3 text-sm text-muted-foreground" role={error ? 'alert' : undefined}>
+          {error ??
+            (short
+              ? `Only ${short.stock} left of ${short.name}. Change the quantity in your cart.`
+              : 'This is a demo store. Placing an order reserves the stock, and nothing ships.')}
         </p>
         <Link
           to="/cart"

@@ -1,12 +1,13 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
+import { AffordancesDevtools } from '@affordances/react/dev'
 import { ThemeProvider } from '@affordances/ui/components/theme-provider'
+import { Affordances } from '@/components/affordances-provider'
+import { AgentFrame } from '@/components/agent-view'
 import { NotFound } from '@/components/not-found'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
 import { getShell } from '@/lib/root.functions'
 import appCss from '@/styles/app.css?url'
-
-// seam (P1-graph): apps/example's /api/affordances/graph and md routes, and the graph read on each page's url, go here
 
 const description = 'Studio goods in small runs. A demo store that agents can operate.'
 
@@ -27,16 +28,16 @@ const RootDocument = ({ children }: { children: React.ReactNode }) => (
 const RootLayout = () => {
   const { cartCount, categories } = Route.useLoaderData()
   return (
-    // seam (P1-graph): <Affordances> (AffordancesProvider and its placeOrder confirm dialog) wraps everything here
-    <>
+    <Affordances>
       <SiteHeader cartCount={cartCount} categories={categories} />
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">
-        {/* seam (P1-graph): <AgentFrame> wraps the outlet, swapping the page for its graph in Agent view */}
-        <Outlet />
+        <AgentFrame>
+          <Outlet />
+        </AgentFrame>
       </main>
       <SiteFooter categories={categories} />
-      {/* seam (P1-graph): <AffordancesDevtools /> renders here in development */}
-    </>
+      {import.meta.env.DEV && <AffordancesDevtools />}
+    </Affordances>
   )
 }
 

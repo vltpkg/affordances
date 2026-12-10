@@ -9,6 +9,7 @@ import {
   NavigationMenuTrigger,
 } from '@affordances/ui/components/navigation-menu'
 import type { Category } from '@/lib/content'
+import { AgentViewToggle } from './agent-view'
 import { ProductArt } from './product-art'
 import { SearchForm } from './search-form'
 
@@ -80,7 +81,7 @@ export const SiteHeader = ({
             <SearchIcon aria-hidden className="size-4" />
             <span className="sr-only">Search</span>
           </Link>
-          {/* seam (P1-graph): <AgentViewToggle /> (the Agent view switch) sits here */}
+          <AgentViewToggle />
           <Link to="/account/orders" className={icon}>
             <UserRoundIcon aria-hidden className="size-4" />
             <span className="sr-only">Account</span>

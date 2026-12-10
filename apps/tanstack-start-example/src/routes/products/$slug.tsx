@@ -1,6 +1,8 @@
-import { createFileRoute, Link, notFound, useRouter } from '@tanstack/react-router'
-import { useServerFn } from '@tanstack/react-start'
+import { createFileRoute, Link, notFound } from '@tanstack/react-router'
 import { ChevronDownIcon } from 'lucide-react'
+import { useState } from 'react'
+import { AgentText } from '@affordances/md/react'
+import { Affordance, useAffordances } from '@affordances/react'
 import { cn } from 'cn'
 import {
   Breadcrumb,
@@ -16,7 +18,7 @@ import { ProductList } from '@/components/product-list'
 import { Stars } from '@/components/rating'
 import { SubmitButton } from '@/components/submit-button'
 import type { ProductState } from '@/lib/product'
-import { addToCart, getProductPage } from '@/lib/product.functions'
+import { getProductPage } from '@/lib/product.functions'
 import { remaining } from '@/lib/variant'
 
 // one honest sentence about what's scarce
@@ -33,8 +35,8 @@ const availability = ({ name, option, variants }: ProductState['product']) => {
 }
 
 const Purchase = ({ product }: { product: ProductState['product'] }) => {
-  const router = useRouter()
-  const add = useServerFn(addToCart)
+  const { call } = useAffordances()
+  const [error, setError] = useState<string>()
   const available = product.variants.filter((v) => remaining(v) > 0)
   // the form resets after adding, so keep the variant that was just added selected
   const open = available.find((v) => v.inCart) ?? available[0]
@@ -42,78 +44,85 @@ const Purchase = ({ product }: { product: ProductState['product'] }) => {
   const pricesDiffer = new Set(product.variants.map((v) => v.price)).size > 1
 
   return (
-    // seam (P1-graph): <Affordance action={addToCart} input={{ sku }} for a single variant> wraps this form
-    <form
-      action={async (formData) => {
-        await add({ data: formData })
-        // the cart count in the header and this form's stock both come from loaders
-        await router.invalidate()
-      }}
-      className="mt-8"
-    >
-      {product.option ? (
-        <fieldset>
-          <legend className="text-sm font-medium">{product.option}</legend>
-          <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
-            {product.variants.map((v) => (
-              <label
-                key={v.sku}
-                className={cn(
-                  'flex h-11 cursor-pointer flex-col items-center justify-center rounded-md border text-sm transition-colors duration-150 ease-out',
-                  'hover:border-ring has-checked:border-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring/30',
-                  'has-disabled:cursor-not-allowed has-disabled:border-border has-disabled:text-muted-foreground has-disabled:line-through',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="sku"
-                  value={v.sku}
-                  defaultChecked={v === open}
-                  disabled={remaining(v) <= 0}
-                  className="sr-only"
-                />
-                {v.label}
-                {pricesDiffer && (
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {v.price}
-                  </span>
-                )}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      ) : (
-        open && <input type="hidden" name="sku" value={open.sku} />
-      )}
-      <p className="mt-3 text-sm text-muted-foreground">{availability(product)}</p>
-      <div className="mt-6 flex items-center gap-3">
-        <label htmlFor="quantity" className="text-sm font-medium">
-          Quantity
-        </label>
-        <Input
-          id="quantity"
-          name="quantity"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={10}
-          defaultValue={1}
-          disabled={!open}
-          className="h-9 w-16 text-center font-mono text-sm tabular-nums md:text-sm"
-        />
-        <SubmitButton size="lg" className="h-9 flex-1 text-sm" disabled={!open}>
-          {open ? 'Add to cart' : 'Sold out'}
-        </SubmitButton>
-      </div>
-      {inCart > 0 && (
-        <p className="mt-3 text-sm text-muted-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
-          {inCart} in your cart.{' '}
-          <Link to="/cart" className="text-foreground underline underline-offset-4">
-            View cart
-          </Link>
-        </p>
-      )}
-    </form>
+    // a single variant's form names its sku, as apps/example's does
+    <Affordance name="addToCart" input={product.option || !open ? undefined : { sku: open.sku }}>
+      <form
+        // a person's add, in UI mode; the provider's onDelta reruns the loaders (this form's stock, the header's count)
+        action={async (formData) => {
+          const delta = await call('addToCart', Object.fromEntries(formData), { via: 'ui' })
+          setError(delta.ok ? undefined : delta.error?.message)
+        }}
+        className="mt-8"
+      >
+        {product.option ? (
+          <fieldset>
+            <legend className="text-sm font-medium">{product.option}</legend>
+            <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
+              {product.variants.map((v) => (
+                <label
+                  key={v.sku}
+                  className={cn(
+                    'flex h-11 cursor-pointer flex-col items-center justify-center rounded-md border text-sm transition-colors duration-150 ease-out',
+                    'hover:border-ring has-checked:border-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring/30',
+                    'has-disabled:cursor-not-allowed has-disabled:border-border has-disabled:text-muted-foreground has-disabled:line-through',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="sku"
+                    value={v.sku}
+                    defaultChecked={v === open}
+                    disabled={remaining(v) <= 0}
+                    className="sr-only"
+                  />
+                  {v.label}
+                  {pricesDiffer && (
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {v.price}
+                    </span>
+                  )}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : (
+          open && <input type="hidden" name="sku" value={open.sku} />
+        )}
+        <p className="mt-3 text-sm text-muted-foreground">{availability(product)}</p>
+        <div className="mt-6 flex items-center gap-3">
+          <label htmlFor="quantity" className="text-sm font-medium">
+            Quantity
+          </label>
+          <Input
+            id="quantity"
+            name="quantity"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={10}
+            defaultValue={1}
+            disabled={!open}
+            className="h-9 w-16 text-center font-mono text-sm tabular-nums md:text-sm"
+          />
+          <SubmitButton size="lg" className="h-9 flex-1 text-sm" disabled={!open}>
+            {open ? 'Add to cart' : 'Sold out'}
+          </SubmitButton>
+        </div>
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {inCart > 0 && (
+          <p className="mt-3 text-sm text-muted-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+            {inCart} in your cart.{' '}
+            <Link to="/cart" className="text-foreground underline underline-offset-4">
+              View cart
+            </Link>
+          </p>
+        )}
+      </form>
+    </Affordance>
   )
 }
 
@@ -265,11 +274,12 @@ const Product = () => {
             <div className="grid grid-cols-[7rem_1fr] gap-4 border-b py-2.5">
               <dt className="text-muted-foreground">SKU</dt>
               <dd className="flex flex-wrap gap-x-3 font-mono text-xs leading-5">
-                {/* the gap separates them on screen */}
-                {/* seam (P1-md): <AgentText md={the SKUs joined with ', '}> wraps these, so agents get a list */}
-                {product.variants.map((v) => (
-                  <span key={v.sku}>{v.sku}</span>
-                ))}
+                {/* the gap separates them on screen; agents get a list */}
+                <AgentText md={product.variants.map((v) => v.sku).join(', ')}>
+                  {product.variants.map((v) => (
+                    <span key={v.sku}>{v.sku}</span>
+                  ))}
+                </AgentText>
               </dd>
             </div>
           </dl>

@@ -5,7 +5,7 @@ import {
   quantityInCart,
 } from '@affordances/example-store/store'
 
-// seam (P1-graph): the product page's defineState returns this, and throws not_found for a missing slug
+// the product page's defineState returns this, and throws not_found for a missing slug
 export const loadProduct = (slug: string, sid: string | null) => {
   const product = getProduct(slug)
   if (!product) return null

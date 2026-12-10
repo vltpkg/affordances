@@ -12,6 +12,8 @@
   "dependencies": {
     "@affordances/example-store": "workspace:*",
     "@affordances/md": "workspace:*",
+    "@affordances/protocol": "workspace:*",
+    "@affordances/react": "workspace:*",
     "@affordances/tanstack-start": "workspace:*",
     "@affordances/ui": "workspace:*",
     "@fontsource-variable/geist": "^5.3.1",

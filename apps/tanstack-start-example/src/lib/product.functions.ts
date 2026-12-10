@@ -1,13 +1,13 @@
 import { createServerFn } from '@tanstack/react-start'
-import { z } from 'zod'
 import { related } from '@affordances/example-store/content'
 import * as store from '@affordances/example-store/store'
 import { loadProductContent } from './content'
 import { card, listing } from './listing'
 import { loadProduct } from './product'
-import { ensureSession, getSessionId } from './session'
+import { getSessionId } from './session'
 
-// seam (P1-graph): loadProduct is what the product page's defineState returns; the rest is storefront copy
+// the page's loader: loadProduct, as routes/products/-$slug.state.ts's defineState returns it, plus storefront copy.
+// a person's add goes through the client in UI mode (routes/products/-$slug.actions.ts)
 export const getProductPage = createServerFn()
   .validator((slug: string) => slug)
   .handler(({ data: slug }) => {
@@ -21,16 +21,4 @@ export const getProductPage = createServerFn()
       related: related(slug).map(listing).map(card),
       ...loadProductContent(slug),
     }
-  })
-
-const addToCartInput = z.object({
-  sku: z.string(),
-  quantity: z.coerce.number().int().min(1).max(10).default(1),
-})
-
-// seam (P1-graph): this server function becomes defineAction 'addToCart', with its stock guard and effects: ['cart']
-export const addToCart = createServerFn({ method: 'POST' })
-  .validator((data: FormData) => addToCartInput.parse(Object.fromEntries(data)))
-  .handler(({ data: { sku, quantity } }) => {
-    store.addToCart(ensureSession(), sku, quantity)
   })
