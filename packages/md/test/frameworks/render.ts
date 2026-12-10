@@ -1,8 +1,11 @@
 import { experimental_AstroContainer as AstroContainer } from 'astro/container'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { createSSRApp, h, type VNodeChild } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import * as Astro from '../../src/astro/index.ts'
 import * as React from '../../src/react/index.ts'
+import * as Vue from '../../src/vue/index.ts'
 import type { Marker, Node } from './trees.ts'
 
 const react: Record<Marker, unknown> = {
@@ -11,6 +14,13 @@ const react: Record<Marker, unknown> = {
   AgentSkip: React.AgentSkip,
   AgentSlot: React.AgentSlot,
   AgentText: React.AgentText,
+}
+const vue = {
+  AgentMain: Vue.AgentMain,
+  AgentOnly: Vue.AgentOnly,
+  AgentSkip: Vue.AgentSkip,
+  AgentSlot: Vue.AgentSlot,
+  AgentText: Vue.AgentText,
 }
 const astro = {
   AgentMain: Astro.AgentMain,
@@ -30,6 +40,17 @@ export const renderReact = (tree: Node) => {
         ? createElement(n.tag, null, ...n.children.map(node))
         : createElement(react[n.marker] as never, n.props as never, ...n.children.map(node))
   return renderToStaticMarkup(node(tree))
+}
+
+// plain vue, no nuxt: createSSRApp and renderToString, with no compilerOptions (no isCustomElement)
+export const renderVue = (tree: Node) => {
+  const node = (n: Node): VNodeChild =>
+    typeof n === 'string'
+      ? n
+      : 'tag' in n
+        ? h(n.tag, null, n.children.map(node))
+        : h(vue[n.marker] as never, n.props ?? {}, { default: () => n.children.map(node) })
+  return renderToString(createSSRApp({ render: () => node(tree) }))
 }
 
 const text = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

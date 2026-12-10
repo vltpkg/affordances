@@ -2,12 +2,12 @@ import { parseFragment } from 'parse5'
 import { afterEach, expect, test } from 'vitest'
 import { declines, forcePath, type Path } from '../../src/convert/path.ts'
 import { htmlToMarkdown, readPage } from '../../src/index.ts'
-import { renderAstro, renderReact } from './render.ts'
+import { renderAstro, renderReact, renderVue } from './render.ts'
 import { pages } from './trees.ts'
 
 // md's markers on every framework are the element md/react's are: the same tag, attribute names in the same order,
 // the same values once parsed, the same children. the bytes can differ, and do: react writes hidden="" and
-// data-block="", astro a bare hidden and data-block, and each escapes an attribute's ' < > its own way. so
+// data-block="", astro and vue a bare hidden and data-block, and each escapes an attribute's ' < > its own way. so
 // what's compared is the parsed element, and what md makes of the page, on both its paths, with the same declines
 
 afterEach(() => {
@@ -17,7 +17,7 @@ afterEach(() => {
 
 type Parsed = { tag: string; attrs: [string, string][]; children: (Parsed | string)[] } | string
 
-// the fragment as elements and text; comments (a framework's fragment marks) aren't part of the element
+// the fragment as elements and text; comments (vue's and astro's fragment marks) aren't part of the element
 const parse = (html: string) => {
   const walk = (node: any): Parsed[] => {
     if (node.nodeName === '#text') return [node.value]
@@ -59,6 +59,10 @@ test.each(pages)('astro: $name is react’s element, and reads as react’s does
   expect(differences(await renderAstro(tree), reference)).toEqual([])
 })
 
+test.each(pages)('vue: $name is react’s element, and reads as react’s does', async ({ tree }) => {
+  expect(differences(await renderVue(tree), renderReact(tree))).toEqual([])
+})
+
 test('the comparison catches one changed character (the positive control)', async () => {
   const { tree } = pages[0]!
   const html = await renderAstro(tree)
@@ -77,10 +81,29 @@ test('the bytes differ only as the frameworks serialize, which is why the elemen
   expect(astro).toContain('data-md="- M: 8\n- L: 0" data-block>')
 })
 
-test('the product page converts through astro’s markers', async () => {
+test('the product page converts through astro’s and vue’s markers', async () => {
   const { tree } = pages[0]!
-  for (const html of [await renderAstro(tree)])
+  for (const html of [await renderAstro(tree), await renderVue(tree)])
     expect(read(html, undefined).result.markdown).toBe(
       '# Tee\n\nPrice: $48.00\n\n- M: 8\n- L: 0\n\nSize L is sold out.\n\nFILLED\n',
     )
+})
+
+test('vue: the positive control is caught too', async () => {
+  const { tree } = pages[0]!
+  const html = await renderVue(tree)
+  expect(html).toContain('data-md="$48.00"')
+  expect(
+    differences(html.replace('data-md="$48.00"', 'data-md="$48.01"'), renderReact(tree)),
+  ).toEqual(['parsed elements', 'md on the default path', 'md on core', 'md on hast'])
+})
+
+test('vue writes bare booleans and its own escapes, the same parsed element', async () => {
+  const { tree } = pages[0]!
+  const vue = await renderVue(tree)
+  expect(vue).toContain('<affordances-md data-mode="only" hidden>')
+  expect(vue).toContain('data-md="- M: 8\n- L: 0" data-block>')
+  expect(await renderVue({ marker: 'AgentText', props: { md: `it's` }, children: [] })).toContain(
+    'data-md="it&#39;s"',
+  )
 })

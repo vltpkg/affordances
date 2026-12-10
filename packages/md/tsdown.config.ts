@@ -7,6 +7,7 @@ export default defineConfig({
     index: 'src/index.ts',
     react: 'src/react/index.ts',
     'react-client': 'src/react/client.ts',
+    vue: 'src/vue/index.ts',
     client: 'src/client.ts',
     next: 'src/next/index.ts',
     'next-llms': 'src/next/llms.ts',

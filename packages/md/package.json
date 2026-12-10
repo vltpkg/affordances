@@ -63,6 +63,10 @@
       "types": "./src/astro/index.ts",
       "default": "./src/astro/index.ts"
     },
+    "./vue": {
+      "types": "./dist/vue.d.ts",
+      "default": "./dist/vue.js"
+    },
     "./client": {
       "types": "./dist/client.d.ts",
       "default": "./dist/client.js"
@@ -133,13 +137,15 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "svelte": "^5.60.2",
-    "svelte-check": "^4.7.9"
+    "svelte-check": "^4.7.9",
+    "vue": "^3.5.47"
   },
   "peerDependencies": {
     "astro": ">=7",
     "next": ">=16",
     "react": ">=19",
-    "svelte": ">=5"
+    "svelte": ">=5",
+    "vue": ">=3.5"
   },
   "peerDependenciesMeta": {
     "astro": {
@@ -152,6 +158,9 @@
       "optional": true
     },
     "react": {
+      "optional": true
+    },
+    "vue": {
       "optional": true
     }
   }

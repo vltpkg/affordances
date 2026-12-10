@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { AgentText } from '@affordances/md/vue'
 import { ChevronRightIcon } from '@lucide/vue'
 import { cn } from 'cn'
 import { searchHref } from '~/utils/search'
@@ -177,10 +178,11 @@ const heading = 'text-lg font-semibold tracking-tight'
         </div>
         <div class="grid grid-cols-[7rem_1fr] gap-4 border-b py-2.5">
           <dt class="text-muted-foreground">SKU</dt>
-          <!-- the gap separates them on screen -->
-          <!-- seam (P4-md): the text marker with the SKUs joined by ', ' wraps these, so agents get a list -->
+          <!-- the gap separates them on screen; agents get a list -->
           <dd class="flex flex-wrap gap-x-3 font-mono text-xs leading-5">
-            <span v-for="v in product.variants" :key="v.sku">{{ v.sku }}</span>
+            <AgentText :md="product.variants.map((v) => v.sku).join(', ')">
+              <span v-for="v in product.variants" :key="v.sku">{{ v.sku }}</span>
+            </AgentText>
           </dd>
         </div>
       </dl>
