@@ -13,6 +13,7 @@ export default defineConfig({
     'next-proxy': 'src/next/proxy.ts',
     cli: 'src/cli.ts',
     routes: 'src/next/markdown-routes.ts',
+    server: 'src/server/index.ts',
   },
   // the handler's routes import stays a package import, so the app's alias can replace it
   external: ['@affordances/md/routes'],

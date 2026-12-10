@@ -1936,7 +1936,15 @@ test('@affordances/md/next/proxy is the same proxy side as @affordances/md/next,
   }
   walk(new URL('../src/next/proxy.ts', import.meta.url))
   const files = [...visited].map((href) => href.replace(/^.*\/src\//, ''))
-  expect(files.toSorted()).toEqual(['next/proxy.ts', 'next/routes.ts', 'next/rules.ts', 'path.ts'])
+  expect(files.toSorted()).toEqual([
+    'next/proxy.ts',
+    'next/routes.ts',
+    'next/rules.ts',
+    'path.ts',
+    'server/codegen.ts',
+    'server/patterns.ts',
+    'server/rules.ts',
+  ])
   expect(packages.filter((spec) => /^@affordances\/md\/routes$|hast-|mdast-/.test(spec))).toEqual(
     [],
   )

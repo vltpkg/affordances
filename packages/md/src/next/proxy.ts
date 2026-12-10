@@ -9,7 +9,6 @@ import {
   aliasPath,
   apiRoute,
   handlerPath,
-  handlerPrefix,
   isLiteral,
   isPage,
   LINK,
@@ -19,17 +18,11 @@ import {
   suffixRegex,
   twinLocation,
 } from './rules.ts'
+import { mdPagePath } from '../server/rules.ts'
 
 export { MD_PATH, RENDER_HEADER, rewrites, type Has, type Rewrite, type Rewrites } from './rules.ts'
+export { mdPagePath } from '../server/rules.ts'
 export { mdPath }
-
-// the page a markdown request is for, from every shape next hands the handler: /api/affordances/md/x, /x.md,
-// /index.md, and /x asked for with Accept → /x and /. case-insensitive, like next's own matching
-export const mdPagePath = (pathname: string) =>
-  pathname
-    .replace(handlerPrefix, '')
-    .replace(/(^|\/)index\.md$/i, '/')
-    .replace(/\.md$/i, '') || '/'
 
 // the rewrites' own match, for a proxy.ts (next runs it before any rewrite): the handler url a markdown request
 // goes to, or undefined when it isn't one. a proxy can't see public/, so a real .md file there matches too
