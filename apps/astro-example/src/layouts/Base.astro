@@ -1,0 +1,46 @@
+---
+import SiteFooter from '@/components/SiteFooter.astro'
+import SiteHeader from '@/components/SiteHeader.astro'
+import { loadCategories } from '@/lib/content'
+import '@/styles/app.css'
+
+// seam (P2-md): apps/example also serves /llms.txt and /llms-full.txt, and md for each page; none of it is built here
+// seam (P2-graph): apps/example's /api/affordances/graph and md routes, and the graph read on each page's url, go here
+
+interface Props {
+  title?: string
+  description?: string
+}
+
+const { title, description = 'Studio goods in small runs. A demo store that agents can operate.' } =
+  Astro.props
+// read at build, like the rest of the page; the categories are storefront copy
+const categories = loadCategories()
+---
+
+<html lang="en" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} · Acme Store` : 'Acme Store'}</title>
+    <meta name="description" content={description} />
+    {/* apps/example's ThemeProvider (next-themes) sets data-theme from the system before paint; this does the same */}
+    <script is:inline>
+      const scheme = matchMedia('(prefers-color-scheme: dark)')
+      const apply = () =>
+        document.documentElement.setAttribute('data-theme', scheme.matches ? 'dark' : 'light')
+      apply()
+      scheme.addEventListener('change', apply)
+    </script>
+  </head>
+  <body class="text-body flex min-h-full flex-col">
+    {/* seam (P2-graph): <Affordances> (AffordancesProvider and its placeOrder confirm dialog) wraps everything here */}
+    <SiteHeader categories={categories} />
+    <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">
+      {/* seam (P2-graph): <AgentFrame> wraps the page, swapping it for its graph in Agent view */}
+      <slot />
+    </main>
+    <SiteFooter categories={categories} />
+    {/* seam (P2-graph): <AffordancesDevtools /> renders here in development */}
+  </body>
+</html>

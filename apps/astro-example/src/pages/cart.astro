@@ -1,0 +1,23 @@
+---
+import { Cart } from '@/islands/cart'
+import Base from '@/layouts/Base.astro'
+---
+
+<Base title="Cart">
+  <div class="flex items-baseline justify-between gap-4">
+    <h1 class="text-2xl font-semibold tracking-tight">Cart</h1>
+    <a
+      href="/"
+      class="rounded-sm text-sm text-muted-foreground underline-offset-4 outline-none transition-colors duration-150 ease-out hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
+    >
+      Continue shopping
+    </a>
+  </div>
+  <Cart client:load>
+    <ul class="mt-6 space-y-1.5 text-xs text-muted-foreground">
+      <li>Free shipping on every order</li>
+      <li>Free returns within 30 days</li>
+      <li>Taxes included where they apply</li>
+    </ul>
+  </Cart>
+</Base>

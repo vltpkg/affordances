@@ -1,0 +1,9 @@
+---
+import { Orders } from '@/islands/orders'
+import Base from '@/layouts/Base.astro'
+---
+
+<Base title="Orders">
+  <h1 class="text-2xl font-semibold tracking-tight">Orders</h1>
+  <Orders client:load />
+</Base>

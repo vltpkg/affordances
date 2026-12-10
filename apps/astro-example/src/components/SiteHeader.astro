@@ -1,0 +1,62 @@
+---
+import { SearchIcon, ShoppingBagIcon, UserRoundIcon } from 'lucide-react'
+import { CartCount } from '@/islands/cart-count'
+import { CategoriesMenu } from '@/islands/categories-menu'
+import type { Category } from '@/lib/content'
+import { SearchForm } from './search-form'
+
+interface Props {
+  categories: Category[]
+}
+
+const { categories } = Astro.props
+const focus = 'outline-none focus-visible:ring-2 focus-visible:ring-ring/30'
+const icon = `inline-flex h-8 items-center gap-1 rounded-md px-2 text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground ${focus}`
+---
+
+<section
+  aria-label="Announcement"
+  class="bg-foreground px-4 py-2 text-center text-xs text-background"
+>
+  Free shipping on every order, and free returns for 30 days.
+</section>
+<header class="sticky top-0 z-10 border-b bg-background">
+  <div class="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4 sm:px-6">
+    <a href="/" class={`flex items-baseline gap-2 rounded-md ${focus}`}>
+      <span class="text-[17px] font-semibold tracking-tight">Acme Store</span>
+    </a>
+    <CategoriesMenu client:idle categories={categories} />
+    <div class="-mr-2 ml-auto flex items-center gap-1">
+      <SearchForm id="site-search" className="mr-1 max-sm:hidden sm:w-48 lg:w-56" />
+      <a href="/search" class={`${icon} sm:hidden`}>
+        <SearchIcon aria-hidden className="size-4" />
+        <span class="sr-only">Search</span>
+      </a>
+      {/* seam (P2-graph): <AgentViewToggle /> (the Agent view switch) sits here */}
+      <a href="/account/orders" class={icon}>
+        <UserRoundIcon aria-hidden className="size-4" />
+        <span class="sr-only">Account</span>
+      </a>
+      <a href="/cart" class={icon}>
+        <ShoppingBagIcon aria-hidden className="size-4" />
+        <span class="sr-only">Cart</span>
+        <span class="min-w-[1ch] font-mono text-sm text-foreground tabular-nums">
+          <CartCount client:load />
+        </span>
+      </a>
+    </div>
+  </div>
+  <nav aria-label="Categories" class="border-t md:hidden">
+    <ul class="mx-auto flex h-10 max-w-5xl items-center gap-1 overflow-x-auto px-2">
+      {
+        categories.map(({ name }) => (
+          <li>
+            <a href={`/search?q=${encodeURIComponent(name)}`} class={`${icon} text-sm`}>
+              {name}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</header>

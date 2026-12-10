@@ -1,0 +1,60 @@
+---
+import type { Review } from '@affordances/example-store/content'
+import { Stars } from './rating'
+
+interface Props {
+  reviews: { counts: number[]; recent: Review[]; count: number; average: number }
+}
+
+const { counts, recent, count, average } = Astro.props.reviews
+const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
+---
+
+<section id="reviews" aria-labelledby="reviews-heading" class="mt-20 scroll-mt-20 border-t pt-12">
+  <h2 id="reviews-heading" class="text-lg font-semibold tracking-tight">Reviews</h2>
+  <div class="mt-6 grid gap-10 md:grid-cols-[16rem_minmax(0,1fr)] md:gap-12">
+    <div>
+      <p class="flex items-center gap-3">
+        <span class="text-3xl font-semibold tracking-tight tabular-nums">{average}</span>
+        <Stars rating={average} />
+      </p>
+      <p class="mt-1 text-sm text-muted-foreground">Based on {count} reviews</p>
+      <ul class="mt-5 space-y-1.5 text-xs text-muted-foreground">
+        {
+          counts.map((n, i) => (
+            <li class="grid grid-cols-[3.5rem_1fr_2.5rem] items-center gap-2">
+              <span>
+                {5 - i} {i === 4 ? 'star' : 'stars'}
+              </span>
+              <span aria-hidden="true" class="h-1.5 overflow-hidden rounded-full bg-muted">
+                <span
+                  class="block h-full rounded-full bg-foreground"
+                  style={{ width: `${(n / count) * 100}%` }}
+                />
+              </span>
+              <span class="text-right font-mono tabular-nums">{n}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+    <ul class="divide-y border-y">
+      {
+        recent.map((review) => (
+          <li>
+            <article class="py-5">
+              <Stars rating={review.rating} />
+              <h3 class="mt-2 font-medium">{review.title}</h3>
+              <p class="mt-1 max-w-prose text-pretty text-muted-foreground">{review.body}</p>
+              <p class="mt-3 text-xs text-muted-foreground">
+                {review.author}, {review.location} · Verified buyer ·{' '}
+                <time datetime={review.date}>{date.format(new Date(review.date))}</time>
+                {review.bought && ` · ${review.bought}`}
+              </p>
+            </article>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
