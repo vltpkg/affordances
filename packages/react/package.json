@@ -29,6 +29,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@affordances/client": "workspace:*",
     "@affordances/protocol": "workspace:*"
   },
   "devDependencies": {
