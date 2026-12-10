@@ -35,5 +35,7 @@ export const subscribeToNewsletter = defineAction({
   effects: [],
   run: ({ email }) => ({ subscribed: subscribe(email) }),
   message: ({ output }) =>
-    output.subscribed ? 'Subscribed. No mail is sent: this is a demo store.' : 'Already subscribed.',
+    output.subscribed
+      ? 'Subscribed. No mail is sent: this is a demo store.'
+      : 'Already subscribed.',
 })
