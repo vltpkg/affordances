@@ -6,6 +6,7 @@
     [
       "@affordances/protocol",
       "@affordances/core",
+      "@affordances/client",
       "@affordances/react",
       "@affordances/next",
       "@affordances/mcp",

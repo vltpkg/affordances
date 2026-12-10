@@ -1,7 +1,6 @@
 {
   "name": "@affordances/client",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.5.2",
   "description": "Affordances in the browser, for any framework: the page graph, action calls, WebMCP tools, and control markers",
   "license": "MIT",
   "repository": {
