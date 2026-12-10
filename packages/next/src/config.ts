@@ -99,7 +99,9 @@ export const regrowsLink = (version: string | undefined) => {
   return Number(minor) < 5 || (Number(minor) === 5 && Number(patch) === 0 && pre !== undefined)
 }
 // said once per process, whichever of withAffordances and md() meets it first (md's says the same), and only when
-// all of it holds: the app sets a Link, uses cacheComponents, and runs an affected next
+// all of it holds: the app sets a Link, uses cacheComponents, and runs an affected next. it can't see whether a page
+// sends a preload of next's own (that's decided as it renders), which the growth also takes, so it errs toward saying
+// it: most pages do
 const REGROWTH = Symbol.for('affordances.link-regrowth')
 export const linkRegrowth = (root: string, cacheComponents: boolean, setsLink: boolean) => {
   const said = globalThis as { [REGROWTH]?: true }
