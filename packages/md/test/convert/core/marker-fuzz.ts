@@ -31,6 +31,17 @@ export const markerPages = (seed: number) => {
     '<affordances-md data-mode="text" data-md="said">',
     '<affordances-md data-mode="text" data-md="">',
     '<affordances-md data-mode="text" data-block data-md="**blk**">',
+    // the same markers as each framework serializes them: react's hidden="" and data-block="", vue's and astro's bare
+    // ones, display:contents, and an attribute's ' < > written escaped, as other entities, or raw
+    '<affordances-md data-mode="only" hidden>',
+    '<affordances-md data-mode="only" hidden="">',
+    '<affordances-md data-mode="skip" style="display:contents">',
+    '<affordances-md data-mode="main" style="display:contents">',
+    '<affordances-md data-mode="text" style="display:contents" data-md="it&#x27;s &lt;b&gt;" data-block="">',
+    '<affordances-md data-mode="text" style="display:contents" data-md="it&#39;s &lt;b&gt;" data-block>',
+    `<affordances-md data-mode="text" style="display:contents" data-md="it's <b> &amp; &quot;q&quot;">`,
+    '<affordances-md data-mode="text" data-md="a > b < c">',
+    () => `<affordances-md data-mode="slot" style="display:contents" data-name="${name()}">`,
     '<div role="tablist">',
     () => `<div role="tabpanel" data-affordances-md="show" aria-labelledby="${tab()}">`,
     () => `<div role="tabpanel" aria-labelledby="${tab()}" hidden>`,
