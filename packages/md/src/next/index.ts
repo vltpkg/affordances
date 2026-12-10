@@ -87,6 +87,8 @@ export type Config = {
   cacheLife?: Record<string, { stale?: number; revalidate?: number; expire?: number }>
   expireTime?: number
   experimental?: { cacheLife?: unknown }
+  // read to say when the installed next grows a page's Link header (linkRegrowth)
+  cacheComponents?: boolean
 }
 
 const normalize = (value: unknown): Rewrites =>
@@ -189,6 +191,42 @@ const withAlternates = (
 }
 const isLink = (header: { key: string }) => header.key.toLowerCase() === 'link'
 
+// next 16.0 to 16.4 with cacheComponents copies the whole Link header into a page's cache entry when its render sends
+// one of its own (a font or stylesheet preload), next.config's values included, so each regeneration adds another
+// copy of md()'s, until the header is too large to serve. 16.5.0 records only the render's own. its version as
+// installed for the project, read from next/package.json; undefined when it can't be read
+const nextVersion = (root: string): string | undefined => {
+  try {
+    const { createRequire } = process.getBuiltinModule('node:module')
+    const { join } = process.getBuiltinModule('node:path')
+    const pkg = createRequire(join(root, 'package.json'))('next/package.json') as {
+      version?: unknown
+    }
+    return typeof pkg.version === 'string' ? pkg.version : undefined
+  } catch {
+    return undefined
+  }
+}
+// >=16.0.0 <16.5.0, as semver orders it: 16.5.0's prereleases come before 16.5.0
+export const regrowsLink = (version: string | undefined) => {
+  const [, major, minor, patch, pre] = /^(\d+)\.(\d+)\.(\d+)(-.+)?/.exec(version ?? '') ?? []
+  if (Number(major) !== 16 || major === undefined) return false
+  return Number(minor) < 5 || (Number(minor) === 5 && Number(patch) === 0 && pre !== undefined)
+}
+// said once per process, whichever of md() and withAffordances meets it first, and only when all of it holds: the
+// app sets a Link, uses cacheComponents, and runs an affected next
+const REGROWTH = Symbol.for('affordances.link-regrowth')
+export const linkRegrowth = (root: string, cacheComponents: boolean, setsLink: boolean) => {
+  const said = globalThis as { [REGROWTH]?: true }
+  if (!cacheComponents || !setsLink || said[REGROWTH]) return
+  const version = nextVersion(root)
+  if (!regrowsLink(version)) return
+  said[REGROWTH] = true
+  console.warn(
+    `[affordances] Next.js ${version} with cacheComponents adds another copy of each Link header value to a page every time it regenerates, until the header is too large to serve. Upgrade to Next.js 16.5.0 or later, which fixes it. Until then, md({ link: false }) turns off md()'s Link header; withAffordances' has no switch.`,
+  )
+}
+
 export type MdOptions = {
   // the project root, to find app/; defaults to the directory next runs in
   root?: string
@@ -224,6 +262,11 @@ export const md =
     for (const source of literalMd) sourceRegex(source)
     checkAliases(aliases, pages)
     const aliased = Object.entries(aliases)
+    linkRegrowth(
+      root,
+      config.cacheComponents === true,
+      link && (pages.length > 0 || aliased.length > 0),
+    )
     return {
       ...config,
       env: {
