@@ -48,6 +48,17 @@ export type Affordances = {
 
 const ask = (message: string) => window.confirm(message)
 
+const post = (url: string, body: object, { via }: CallOptions) =>
+  fetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': MEDIA_TYPE,
+      accept: MEDIA_TYPE,
+      ...(via && { 'x-affordances-via': via }),
+    },
+    body: JSON.stringify(body),
+  }).then((response) => response.json() as Promise<Delta>)
+
 export const createAffordances = ({
   path: initialPath,
   endpoint = (path) => path,
@@ -80,17 +91,6 @@ export const createAffordances = ({
     const graph = isGraph ? ((await response.json()) as Graph) : null
     if (!controller.signal.aborted) set({ graph })
   }
-
-  const post = (url: string, body: object, { via }: CallOptions) =>
-    fetch(url, {
-      method: 'POST',
-      headers: {
-        'content-type': MEDIA_TYPE,
-        accept: MEDIA_TYPE,
-        ...(via && { 'x-affordances-via': via }),
-      },
-      body: JSON.stringify(body),
-    }).then((response) => response.json() as Promise<Delta>)
 
   const call = async (action: string, input?: unknown, options: CallOptions = {}) => {
     // the page this call is for: a person who navigates while deciding approved this page's action, not the next one's
