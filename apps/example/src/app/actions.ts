@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import { defineAction } from '@/lib/affordances'
-import { formatPrice, searchProducts } from '@/lib/store'
+import { formatPrice, searchProducts } from '@affordances/example-store/store'
 import { listing } from './state'
 
 export const search = defineAction({

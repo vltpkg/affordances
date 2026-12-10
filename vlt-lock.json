@@ -1095,6 +1095,7 @@
     "workspace~apps+example react": "prod ^19.3.1 ~npm~react@19.3.1",
     "workspace~apps+example zod": "prod ^4.6.7 ~npm~zod@4.6.7",
     "workspace~apps+example @affordances/core": "prod workspace:* workspace~packages+core",
+    "workspace~apps+example @affordances/example-store": "prod workspace:* workspace~packages+example-store",
     "workspace~apps+example @affordances/md": "prod workspace:* workspace~packages+md",
     "workspace~apps+example @affordances/next": "prod workspace:* workspace~packages+next",
     "workspace~apps+example @affordances/protocol": "prod workspace:* workspace~packages+protocol",

@@ -19,9 +19,16 @@ import { Gallery } from '@/components/gallery'
 import { ProductList } from '@/components/product-list'
 import { Stars } from '@/components/rating'
 import { SubmitButton } from '@/components/submit-button'
-import { care, categoryHref, focus, getReviews, related, shipping } from '@/lib/content'
+import {
+  care,
+  categoryHref,
+  focus,
+  getReviews,
+  related,
+  shipping,
+} from '@affordances/example-store/content'
 import { getSessionId } from '@/lib/session'
-import { getProduct, listProducts } from '@/lib/store'
+import { getProduct, listProducts } from '@affordances/example-store/store'
 import { listing } from '../../state'
 import { addToCart } from './actions'
 import { loadProduct, remaining, type ProductState } from './state'

@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   // CodeBlock highlights under 'use cache'
   cacheComponents: true,
   partialPrefetching: true,
-  transpilePackages: ['@affordances/ui'],
+  transpilePackages: ['@affordances/ui', '@affordances/example-store'],
   // vlt-lock.json sits at the repo root, and next resolves `next` (and @affordances/ui) from there
   turbopack: { root: path.join(import.meta.dirname, '../..') },
 }

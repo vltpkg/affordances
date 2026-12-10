@@ -1,6 +1,11 @@
 import { AffordancesError } from '@affordances/core'
 import { defineState } from '@/lib/affordances'
-import { cartCount, formatPrice, getProduct, quantityInCart } from '@/lib/store'
+import {
+  cartCount,
+  formatPrice,
+  getProduct,
+  quantityInCart,
+} from '@affordances/example-store/store'
 
 export const loadProduct = (slug: string, sid: string | null) => {
   const product = getProduct(slug)

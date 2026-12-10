@@ -1,5 +1,5 @@
 import { defineState } from '@/lib/affordances'
-import { formatPrice, listProducts, type Product } from '@/lib/store'
+import { formatPrice, listProducts, type Product } from '@affordances/example-store/store'
 
 // one row of the index, also used by search
 // the price shown is what you can buy now: the in-stock variants' prices, or all of them when it's sold out

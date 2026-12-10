@@ -1,5 +1,5 @@
 import { createLlmsFullHandler } from '@affordances/md/next'
-import { listProducts } from '@/lib/store'
+import { listProducts } from '@affordances/example-store/store'
 
 export const GET = createLlmsFullHandler({
   pages: (_, routes) => [

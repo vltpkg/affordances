@@ -1,5 +1,5 @@
 import { defineState } from '@/lib/affordances'
-import { findVariant, formatPrice, getCart } from '@/lib/store'
+import { findVariant, formatPrice, getCart } from '@affordances/example-store/store'
 
 export const loadCart = (sid: string | null) => {
   const items = getCart(sid).map((item) => ({ item, ...findVariant(item.sku)! }))
