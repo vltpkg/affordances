@@ -1,8 +1,8 @@
 export {
-  createAffordances,
-  type Affordances,
+  createAffordancesClient,
+  type AffordancesClient,
   type AffordancesHandlers,
-  type AffordancesOptions,
+  type AffordancesClientOptions,
   type AffordancesState,
   type CallOptions,
 } from './affordances.ts'

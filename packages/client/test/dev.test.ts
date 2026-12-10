@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from 'vitest'
 import { MEDIA_TYPE } from '@affordances/protocol'
-import { affordance, createAffordances } from '../src/index.ts'
+import { affordance, createAffordancesClient } from '../src/index.ts'
 import { mountDevtools } from '../src/dev.ts'
 
 const graph = {
@@ -41,7 +41,7 @@ const setup = async () => {
     'fetch',
     async () => new Response(JSON.stringify(graph), { headers: { 'content-type': MEDIA_TYPE } }),
   )
-  const affordances = createAffordances({ path: '/' })
+  const affordances = createAffordancesClient({ path: '/' })
   affordances.connect()
   await settle()
   return affordances

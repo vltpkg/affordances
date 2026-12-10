@@ -1,4 +1,4 @@
-import type { Affordances } from './affordances.ts'
+import type { AffordancesClient } from './affordances.ts'
 
 type Box = {
   name: string
@@ -47,7 +47,7 @@ const element = (tag: string, style: Partial<CSSStyleDeclaration>, text?: string
 // dev only: ⌥A outlines every affordance on the page with its action name and availability, and shows the last
 // delta. returns the unmount
 export const mountDevtools = (
-  affordances: Affordances,
+  affordances: AffordancesClient,
   { shortcut = 'KeyA', container = document.body }: DevtoolsOptions = {},
 ) => {
   let root: HTMLElement | undefined

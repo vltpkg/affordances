@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { MEDIA_TYPE, type Graph } from '@affordances/protocol'
-import { affordance, createAffordances, type ModelContextTool } from '../src/index.ts'
+import { affordance, createAffordancesClient, type ModelContextTool } from '../src/index.ts'
 
 const action = (name: string, extra: Partial<Graph['actions'][number]> = {}) => ({
   name,
@@ -65,7 +65,7 @@ const posts = () =>
   fetchMock.mock.calls.filter(([, i]) => i?.method === 'POST').map(([url, i]) => ({ url, ...i }))
 
 test('nothing touches the network or WebMCP until connect', async () => {
-  const affordances = createAffordances({ path: '/products/tee' })
+  const affordances = createAffordancesClient({ path: '/products/tee' })
   affordances.setPath('/cart')
   await settle()
   expect(fetchMock).not.toHaveBeenCalled()
@@ -74,7 +74,7 @@ test('nothing touches the network or WebMCP until connect', async () => {
 })
 
 test('connect loads the graph and registers every available action; disconnect unregisters', async () => {
-  const affordances = createAffordances({ path: '/products/tee' })
+  const affordances = createAffordancesClient({ path: '/products/tee' })
   const disconnect = affordances.connect()
   await settle()
   expect(fetchMock).toHaveBeenCalledWith(
@@ -106,7 +106,7 @@ test('a new path loads its graph, and a slower response for the old one never la
         )
       }),
   )
-  const affordances = createAffordances({ path: '/slow' })
+  const affordances = createAffordancesClient({ path: '/slow' })
   affordances.connect()
   affordances.setPath('/fast')
   await settle()
@@ -116,7 +116,7 @@ test('a new path loads its graph, and a slower response for the old one never la
 })
 
 test('a page without a graph clears it and its tools', async () => {
-  const affordances = createAffordances({ path: '/products/tee' })
+  const affordances = createAffordancesClient({ path: '/products/tee' })
   affordances.connect()
   await settle()
   fetchMock.mockImplementationOnce(async () => new Response('<html></html>'))
@@ -127,7 +127,7 @@ test('a page without a graph clears it and its tools', async () => {
 })
 
 test('subscribe calls at once and on every change, and get is stable in between', async () => {
-  const affordances = createAffordances({ path: '/products/tee' })
+  const affordances = createAffordancesClient({ path: '/products/tee' })
   const seen: unknown[] = []
   const unsubscribe = affordances.subscribe((state) => seen.push(state))
   expect(seen).toEqual([{ graph: null, lastDelta: null }])
@@ -143,7 +143,7 @@ test('subscribe calls at once and on every change, and get is stable in between'
 
 test('tools call the page endpoint and report the delta', async () => {
   const onDelta = vi.fn()
-  const affordances = createAffordances({ path: '/products/tee', onDelta })
+  const affordances = createAffordancesClient({ path: '/products/tee', onDelta })
   affordances.connect()
   await settle()
   const result = await tools.get('addToCart')!.execute({ sku: 'M' }, {})
@@ -157,7 +157,7 @@ test('tools call the page endpoint and report the delta', async () => {
 })
 
 test('a call from the UI says so in a header; an agent call has none', async () => {
-  const affordances = createAffordances({ path: '/products/tee' })
+  const affordances = createAffordancesClient({ path: '/products/tee' })
   await affordances.call('addToCart', { sku: 'M' }, { via: 'ui' })
   await affordances.call('addToCart', { sku: 'M' })
   const [ui, agent] = posts()
@@ -172,7 +172,7 @@ test('a call from the UI says so in a header; an agent call has none', async () 
 
 test('confirm actions ask the person, then resend with confirm: true', async () => {
   const confirm = vi.fn(async () => true)
-  const affordances = createAffordances({ path: '/checkout', confirm })
+  const affordances = createAffordancesClient({ path: '/checkout', confirm })
   const delta = await affordances.call('placeOrder', {})
   expect(confirm).toHaveBeenCalledWith('Order 1 item')
   expect(delta.ok).toBe(true)
@@ -184,7 +184,7 @@ test('confirm actions ask the person, then resend with confirm: true', async () 
 
 test('a confirmed retry goes to the page that asked, even after navigating while deciding', async () => {
   let approve: ((ok: boolean) => void) | undefined
-  const affordances = createAffordances({
+  const affordances = createAffordancesClient({
     path: '/orders?id=1',
     confirm: () => new Promise<boolean>((resolve) => (approve = resolve)),
   })
@@ -203,14 +203,14 @@ test('a confirmed retry goes to the page that asked, even after navigating while
 })
 
 test('a declined confirm sends nothing more', async () => {
-  const affordances = createAffordances({ path: '/checkout', confirm: () => false })
+  const affordances = createAffordancesClient({ path: '/checkout', confirm: () => false })
   const delta = await affordances.call('placeOrder', {})
   expect(delta.error?.code).toBe('confirm_required')
   expect(posts()).toHaveLength(1)
 })
 
 test('endpoint maps the page to where its graph and calls go', async () => {
-  const affordances = createAffordances({
+  const affordances = createAffordancesClient({
     path: '/about',
     endpoint: (path) => `${path}?affordances=1`,
   })
@@ -226,7 +226,7 @@ test('endpoint maps the page to where its graph and calls go', async () => {
 
 test('no modelContext: the graph still loads, nothing registers, nothing throws', async () => {
   delete (document as { modelContext?: unknown }).modelContext
-  const affordances = createAffordances({ path: '/products/tee' })
+  const affordances = createAffordancesClient({ path: '/products/tee' })
   affordances.connect()
   await settle()
   expect(affordances.get().graph).not.toBeNull()
@@ -243,7 +243,7 @@ test('affordance() gives the marker attributes, with input only when there is on
 
 test('setHandlers swaps both handlers for calls already registered as tools', async () => {
   const first = vi.fn()
-  const affordances = createAffordances({ path: '/checkout', onDelta: first })
+  const affordances = createAffordancesClient({ path: '/checkout', onDelta: first })
   affordances.connect()
   await settle()
   const confirm = vi.fn(async () => true)

@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, use, useEffect, useState, useSyncExternalStore } from 'react'
-import { createAffordances } from '@affordances/client'
+import { createAffordancesClient } from '@affordances/client'
 import type { Delta, Graph } from '@affordances/protocol'
 import { ClientContext } from './client-context.ts'
 
@@ -34,7 +34,7 @@ export const AffordancesProvider = ({
   onDelta,
   confirm = (message) => window.confirm(message),
 }: AffordancesProviderProps) => {
-  const [affordances] = useState(() => createAffordances({ path, onDelta, confirm }))
+  const [affordances] = useState(() => createAffordancesClient({ path, onDelta, confirm }))
   // the latest props, without re-registering every tool when a parent re-renders
   useEffect(() => affordances.setHandlers({ onDelta, confirm }))
   // loads the graph and registers its actions as WebMCP tools; unmounting unregisters them

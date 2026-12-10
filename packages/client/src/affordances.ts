@@ -21,7 +21,7 @@ export type AffordancesHandlers = {
   confirm?: (message: string) => boolean | Promise<boolean>
 }
 
-export type AffordancesOptions = AffordancesHandlers & {
+export type AffordancesClientOptions = AffordancesHandlers & {
   // the current page's path and query; change it with setPath on navigation so the graph and tools follow
   path: string
   // where the page's graph and calls go: the page's own url by default. for a page the server can't answer at its url
@@ -29,7 +29,7 @@ export type AffordancesOptions = AffordancesHandlers & {
   endpoint?: (path: string) => string
 }
 
-export type Affordances = {
+export type AffordancesClient = {
   // the current state; the same object until it changes
   get: () => AffordancesState
   // called now with the current state, then on every change; returns the unsubscribe
@@ -59,11 +59,11 @@ const post = (url: string, body: object, { via }: CallOptions) =>
     body: JSON.stringify(body),
   }).then((response) => response.json() as Promise<Delta>)
 
-export const createAffordances = ({
+export const createAffordancesClient = ({
   path: initialPath,
   endpoint = (path) => path,
   ...initialHandlers
-}: AffordancesOptions): Affordances => {
+}: AffordancesClientOptions): AffordancesClient => {
   let path = initialPath
   let { onDelta, confirm = ask } = initialHandlers
   let state: AffordancesState = { graph: null, lastDelta: null }
