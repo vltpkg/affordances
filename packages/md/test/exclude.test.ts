@@ -157,9 +157,9 @@ test('a file in public/ under an excluded source is served as it is, as without 
 })
 
 // md()'s own config: what next gets
-const headersOf = async (options: Parameters<typeof md>[0]) => {
+const headersOf = async (options: Parameters<typeof md>[0], app: Config = {}) => {
   vi.unstubAllEnvs()
-  const config = md({ root: process.cwd(), ...options })({} as Config)
+  const config = md({ root: process.cwd(), ...options })(app)
   return {
     config,
     headers: (await config.headers!()) as {
@@ -215,4 +215,53 @@ test('Link rules: none for a wholly excluded page, a clearing rule last for a pa
   expect(sources((await headersOf({ root, exclude: ['/nowhere/:path*'] })).headers)).toEqual(
     without,
   )
+})
+
+test("on an excluded url the app's own Link stays, withAffordances' among them, minus md's", async () => {
+  const { mkdirSync, mkdtempSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const path = await import('node:path')
+  const root = mkdtempSync(path.join(tmpdir(), 'md-exclude-graph-'))
+  for (const dir of ['', 'admin/[[...segments]]', 'blog/[...rest]']) {
+    mkdirSync(path.join(root, 'app', dir), { recursive: true })
+    writeFileSync(path.join(root, 'app', dir, 'page.tsx'), 'export default () => null\n')
+  }
+  const graph = '<?affordances=1>; rel="affordances"'
+  // what withAffordances puts in next.config before md() runs: a Link on each route with a graph
+  const app: Config = {
+    headers: () => [
+      { source: '/admin/:segments*', headers: [{ key: 'Link', value: graph }] },
+      { source: '/blog/:rest+', headers: [{ key: 'Link', value: graph }] },
+    ],
+  }
+  const rules = sources(
+    (await headersOf({ root, exclude: ['/admin/:path*', '/blog/drafts/:path*'] }, app)).headers,
+  )
+  // wholly covered: the graph's rule as the app wrote it, with nothing of md's in it
+  expect(rules).toContain(`/admin/:segments* ${graph}`)
+  expect(rules.some((rule) => rule.startsWith('/admin') && rule.includes('.md'))).toBe(false)
+  // the rest of the blog: the graph's and md's together, as without exclude
+  expect(
+    rules.some(
+      (rule) => rule.startsWith('/blog/:rest') && rule.includes(graph) && rule.includes('.md'),
+    ),
+  ).toBe(true)
+  // partly covered: the drafts get the graph's Link back last, without md's
+  expect(rules.at(-1)).toBe(`/blog/drafts/:path* ${graph}`)
+
+  // a rule of the app's that covers only part of the excluded urls can't be kept on just those: none, and md says so
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const narrow: Config = {
+    headers: () => [{ source: '/blog/drafts/one', headers: [{ key: 'Link', value: '<own>' }] }],
+  }
+  const cleared = sources(
+    (await headersOf({ root, exclude: ['/blog/drafts/:path*'] }, narrow)).headers,
+  )
+  expect(cleared.at(-1)).toBe("/blog/drafts/:path* ''")
+  expect(
+    warn.mock.calls.some(([m]: unknown[]) =>
+      String(m).includes("takes in only part of next.config's Link rule"),
+    ),
+  ).toBe(true)
+  warn.mockRestore()
 })

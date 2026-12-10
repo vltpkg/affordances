@@ -121,7 +121,7 @@ The sources:
 - **How they're matched:** like [`literalMd`](#pages-whose-url-ends-in-md)'s (Next's rewrite syntax, case-insensitive), against the page a request is for. So `'/admin/:path*'` covers `/admin`, `/admin/users` and `/admin/users.md`.
 - **Invalid ones:** a source Next would reject throws when the config loads.
 - **What they win over:** `literalMd`, an [alias](#public-urls-your-proxy-maps-onto-routes) (matched by its public URL, as it's requested), and a route's [`markdown.ts`](/docs/plugins/md/markdown-file), which doesn't run.
-- **Part of a route:** a route `exclude` covers wholly gets no `Link` rule at all. One it covers in part (`'/docs/drafts/:path*'` under `app/docs/[...slug]`) keeps its rule, and one more rule, after the app's own, takes the `Link` back on the excluded URLs. A `Link` your `next.config` sets on those same URLs goes with it, so set that one from your `proxy.ts` instead.
+- **Part of a route:** a route `exclude` covers wholly gets no `Link` rule at all. One it covers in part (`'/docs/drafts/:path*'` under `app/docs/[...slug]`) keeps its rule, and one more rule, after the app's own, sets the excluded URLs' `Link` to the app's own value without md's: `withAffordances`' `rel="affordances"` stays. A `Link` rule of the app's that covers only part of the excluded URLs, or applies under a condition (`has`, `missing`), can't be kept on just those: `md()` says so when the config loads, and they get no `Link`; set it from your `proxy.ts` there.
 
 Next's rewrites still send an excluded `.md` or `Accept` request to the Markdown route, which answers it with the URL as it was asked for: one more request through your server, never a conversion. [`mdProxy`](#with-a-proxyts) and `mdRewrite` treat it as the page request it is.
 

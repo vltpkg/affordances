@@ -22,6 +22,7 @@ import {
   publicPattern,
   EXCLUDE_ENV,
   LITERAL_ENV,
+  once,
   ROUTES_ENV,
   scanApp,
   scanPublic,
@@ -200,8 +201,8 @@ const withAlternates = (
     regex: sourceRegex(source),
     samples: samples(source),
   }))
-  // a page or alias md({ exclude }) covers wholly gets no Link; one it covers in part keeps its rules, and the
-  // excluded urls take the Link back (clears, last of all)
+  // a page or alias md({ exclude }) covers wholly gets no Link of md's; one it covers in part keeps its rules, and a
+  // last rule gives the excluded urls the app's own Link without md's (clears)
   const clears = new Set<string>()
   const kept = (source: string) => {
     const { all, partly } = coverage(source, excluded)
@@ -233,12 +234,47 @@ const withAlternates = (
   // first, so a Link the app sets itself on a broader source still wins; an alias's after a page's, since it's the
   // public url's own
   const keptAliases = Object.fromEntries(Object.entries(aliases).filter(([source]) => kept(source)))
-  // after everything, the app's own rules too: on a url md leaves alone, md's Link doesn't ride along with the app's.
-  // a Link next.config sets on such a url itself goes with it, so set it from proxy.ts there instead
-  const cleared = [...clears].map((source) => ({ source, headers: [{ key: 'Link', value: '' }] }))
+  // after everything, the app's own rules too: on a url md leaves alone, its Link is the app's own (withAffordances'
+  // rel="affordances" among them), as next would give it without md, and md's value never rides along
+  const cleared = excluded
+    .filter(({ source }) => clears.has(source))
+    .map((covering) => ({
+      source: covering.source,
+      headers: [{ key: 'Link', value: ownLink(user, covering) }],
+    }))
   return [...own, ...aliasAlternates(keptAliases), ...publicLinks(files), ...merged, ...cleared]
 }
 const isLink = (header: { key: string }) => header.key.toLowerCase() === 'link'
+
+// the Link the app's own rules give an exclude source's urls, as next would without md: the value of the last rule
+// setting it whose source covers every url of the exclude source, or none (''). a rule that covers only some of them,
+// or sets it only when a request has something (has, missing), can't be kept on just those urls: md says so once, and
+// they get none
+const ownLink = (
+  user: Header[],
+  { source, regex: excludes, samples: paths }: { source: string; regex: RegExp; samples: string[] },
+) => {
+  let value = ''
+  for (const rule of user) {
+    const link = rule.headers.find(isLink)
+    if (!link) continue
+    const regex = sourceRegex(rule.source)
+    const hits = paths.filter((path) => regex.test(path)).length
+    // a rule narrower than the exclude source covers urls of it that none of its samples is
+    if (!hits && !samples(rule.source).some((path) => excludes.test(path))) continue
+    const conditional = 'has' in rule || 'missing' in rule
+    if (hits < paths.length || conditional) {
+      once(
+        `exclude ${source} ${rule.source}`,
+        `[affordances-md] md({ exclude }): '${source}' takes in only part of next.config's Link rule for '${rule.source}'${conditional ? ', which applies under a condition' : ''}, so md can't keep that Link on just the excluded urls: they get no Link. Set it from proxy.ts for them, or exclude all of '${rule.source}'.`,
+        { production: true },
+      )
+      return ''
+    }
+    value = link.value
+  }
+  return value
+}
 
 // next 16.0 to 16.4 with cacheComponents copies the whole Link header into a page's cache entry when its render sends
 // one of its own (a font or stylesheet preload), next.config's values included, so each regeneration adds another
