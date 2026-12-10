@@ -340,3 +340,13 @@ test('without onDelta, a UI redirect assigns the location; an agent call reports
   expect((await affordances.call('placeOrder', {})).redirect).toBe('/done')
   expect(assign).not.toHaveBeenCalled()
 })
+
+test("a call can name another page's action: it goes to that page's endpoint", async () => {
+  const affordances = createAffordancesClient({
+    path: '/cart',
+    endpoint: (path) => `/api${path}`,
+  })
+  await affordances.call('subscribe', { email: 'a@b.co' }, { via: 'ui', path: '/' })
+  await affordances.call('removeItem', { sku: 'M' }, { via: 'ui' })
+  expect(posts().map((p) => p.url)).toEqual(['/api/', '/api/cart'])
+})

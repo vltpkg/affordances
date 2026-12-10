@@ -13,6 +13,9 @@ export type CallOptions = {
   // call gets (a Next server action's rules: no expose, guard, confirm or rate limit). it only asks; the server decides,
   // and says which mode ran. never sent by a WebMCP tool, which is an agent
   via?: 'ui'
+  // the page whose action this is: the current page by default. for a control every page shows, such as a footer's
+  // signup, whose action lives on one route ('/')
+  path?: string
 }
 
 export type AffordancesHandlers = {
@@ -108,8 +111,9 @@ export const createAffordancesClient = ({
   }
 
   const call = async (action: string, input?: unknown, options: CallOptions = {}) => {
-    // the page this call is for: a person who navigates while deciding approved this page's action, not the next one's
-    const url = endpoint(path)
+    // the page this call is for, fixed now: a person who navigates while deciding approved this page's action, not the
+    // next one's
+    const url = endpoint(options.path ?? path)
     const ui = options.via === 'ui'
     let { delta, ran } = await post(url, { action, input }, options)
     // a UI call never confirms: UI mode doesn't ask, and a call the server ran under agent rules instead is a
