@@ -34,12 +34,13 @@ const handler = createRouteHandler({
 export { handler as GET, handler as POST }
 ```
 
-| Option           | What it's for                                                                                                                                                                    |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rateLimit`      | Limit calls per action, per session, or per IP. Runs on every action call, after the session check and before validation.                                                        |
-| `allowedOrigins` | Let these origins make cookie-authenticated calls too. A cookie call from any other origin is refused; bearer-token calls aren't checked. See [Security](/docs/guides/security). |
-| `auth`           | Resolve the session here instead. Defaults to the `auth` your actions were defined with; see [Sessions](/docs/guides/nextjs/sessions).                                           |
-| `manifest`       | Use this manifest instead of the generated one, such as in tests.                                                                                                                |
+| Option           | What it's for                                                                                                                                                                                                                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rateLimit`      | Limit calls per action, per session, or per IP. Runs on every action call, after the session check and before validation.                                                                                                                                                                                              |
+| `allowedOrigins` | Let these origins make cookie-authenticated calls too. A cookie call from any other origin is refused; bearer-token calls aren't checked. See [Security](/docs/guides/security).                                                                                                                                       |
+| `origin`         | The site's own origin (its public URL, such as `https://shop.example`), or a list of them. A page's own calls are admitted to UI mode only with this `Origin`, and cookie calls are checked against it, instead of the request URL. Set it behind a proxy that rewrites `Host`. See [Security](/docs/guides/security). |
+| `auth`           | Resolve the session here instead. Defaults to the `auth` your actions were defined with; see [Sessions](/docs/guides/nextjs/sessions).                                                                                                                                                                                 |
+| `manifest`       | Use this manifest instead of the generated one, such as in tests.                                                                                                                                                                                                                                                      |
 
 ## Redirects
 

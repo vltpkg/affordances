@@ -9,7 +9,8 @@ export type Ctx<Session = unknown> = {
   // an action that starts a session (e.g. an anonymous cart) assigns it here, so the state reload sees it
   session: Session | null
   request?: Request
-  // 'ui' when a component called the server action, 'agent' when the call came through the handler
+  // 'ui' when a component called the server action, or the handler admitted a page's call to ui mode; 'agent' for any
+  // other call through the handler. a claim about how it was called, never an authorization signal
   via: 'ui' | 'agent'
 }
 
@@ -147,8 +148,8 @@ export type AffordancesOptions<Session> = {
 }
 
 // an action's ui path: its input validated, the caller's session from the request, run as via 'ui', and its
-// redirect() turned into the framework's. for an adapter's own server function to call; no http route reaches it,
-// since an endpoint for it would first need the same-origin check next's server actions give
+// redirect() turned into the framework's. for an adapter's own server function to call; no http route reaches it.
+// over http, the handler's ui mode gives a page's own call the same semantics, behind its same-origin admission
 export const invokeFromUi = async (
   action: AnyAction,
   input: unknown,

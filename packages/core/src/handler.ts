@@ -40,8 +40,12 @@ export type HandlerOptions = {
     action: string
     session: unknown
   }) => true | number | Promise<true | number>
-  // origins besides the request's own that may make cookie-authenticated calls
+  // origins besides the site's own that may make cookie-authenticated agent calls. they never admit ui mode
   allowedOrigins?: string[]
+  // the site's own origin, or origins, where the app configures it (its public url, behind a proxy): a call's Origin is
+  // compared with it, never with the request's url, which a Host header can decide. without it, the request url's
+  // origin
+  origin?: string | string[]
   // the path a framework's own redirect error points to (e.g. next's redirect()), or undefined if it isn't one
   redirectFrom?: (error: unknown) => string | undefined
 }
@@ -77,6 +81,9 @@ const fail = (error: AffordancesError, init: ResponseInit = {}) =>
     },
     { status: status[error.code], ...init },
   )
+
+// the marker a page's own call sends to ask for ui mode: x-affordances-via: ui. it only asks; admission decides
+export const VIA_HEADER = 'x-affordances-via'
 
 const exposed = (actions: AnyAction[]) => actions.filter((action) => action[AFFORDANCES].expose)
 
@@ -119,6 +126,41 @@ export const createHandler = (options: HandlerOptions) => {
   const auth =
     options.auth ?? allActions.find((action) => action[AFFORDANCES].auth)?.[AFFORDANCES].auth
 
+  const own = (url: URL) =>
+    options.origin === undefined
+      ? [url.origin]
+      : typeof options.origin === 'string'
+        ? [options.origin]
+        : options.origin
+
+  // why a call that asked for ui mode doesn't get it, or undefined when it does: the browser says the call came from
+  // the site's own pages (Sec-Fetch-Site: same-origin, or without that header an Origin that's the site's own). where
+  // the site's origin is configured, its Origin must be sent and be that origin, which a rebound name (Host and Origin
+  // both foreign) never is; the url isn't compared, since behind a proxy it's the internal one. allowedOrigins,
+  // same-site, Origin: null and a forwarded host never admit it
+  const refused = (request: Request, url: URL) => {
+    const origins = own(url)
+    const origin = request.headers.get('origin')
+    const site = request.headers.get('sec-fetch-site')
+    if (site !== null && site !== 'same-origin') return `its Sec-Fetch-Site is ${site}`
+    if (options.origin !== undefined) {
+      if (origin === null) return 'it sent no Origin, which a configured origin needs'
+      return origins.includes(origin) ? undefined : `its Origin, ${origin}, isn't the site's own`
+    }
+    if (site === 'same-origin') return undefined
+    if (origin === null) return 'it sent neither Sec-Fetch-Site nor Origin'
+    return origins.includes(origin) ? undefined : `its Origin, ${origin}, isn't the site's own`
+  }
+  // said once per reason, in development
+  const said = new Set<string>()
+  const fallBack = (action: string, why: string) => {
+    if (process.env.NODE_ENV === 'production' || said.has(why)) return
+    said.add(why)
+    console.warn(
+      `[affordances] a call to ${action} asked for ui mode and runs under agent rules, since ${why}`,
+    )
+  }
+
   const resolve = (path: string) => {
     for (const route of routes) {
       const params = match(route, path)
@@ -147,39 +189,44 @@ export const createHandler = (options: HandlerOptions) => {
     ...(manifest.mcp && { mcp: manifest.mcp }),
   })
 
+  // a call, in agent mode or, when it asked for it and was admitted, ui mode: a server action's semantics (any of the
+  // route's actions, validated and run as the caller, with no expose, guard, confirm or rate limit), answered with the
+  // same delta, which lists exposed actions only
   const call = async (
     request: Request,
     route: NonNullable<ReturnType<typeof resolve>>,
     url: URL,
-    ctx: Ctx,
+    agent: Ctx,
+    body: Call,
+    ui: boolean,
   ) => {
-    // 1. resolve
-    const body = Call.safeParse(await request.json().catch(() => undefined))
-    if (!body.success)
-      throw new AffordancesError('invalid_input', 'Body must be { action, input?, confirm? }')
-    const action = exposed(route.actions).find((a) => a[AFFORDANCES].name === body.data.action)
+    const ctx: Ctx = ui ? { ...agent, via: 'ui' } : agent
+    // 1. resolve: an unexposed action is as unknown to an agent as a name that isn't there
+    const action = (ui ? route.actions : exposed(route.actions)).find(
+      (a) => a[AFFORDANCES].name === body.action,
+    )
     if (!action)
-      throw new AffordancesError(
-        'not_found',
-        `No action named ${body.data.action} on ${route.pattern}`,
-      )
+      throw new AffordancesError('not_found', `No action named ${body.action} on ${route.pattern}`)
     const meta = action[AFFORDANCES]
 
-    // 2. csrf + expose: a cookie-authenticated call has to come from the site (or an allowed origin)
+    // 2. csrf + expose: a cookie-authenticated call has to come from the site (or an allowed origin). ui mode's
+    // admission already holds it to the site's own pages
     const bearer = request.headers.get('authorization')?.startsWith('Bearer ')
-    if (!bearer && request.headers.has('cookie')) {
+    if (!ui && !bearer && request.headers.has('cookie')) {
       const origin = request.headers.get('origin')
-      if (!origin || ![url.origin, ...(options.allowedOrigins ?? [])].includes(origin))
+      if (!origin || ![...own(url), ...(options.allowedOrigins ?? [])].includes(origin))
         throw new AffordancesError(
           'unauthorized',
           'Cookie-authenticated calls need a matching Origin header, or use a bearer token',
         )
     }
-    if (meta.expose !== 'public' && !ctx.session)
+    if (!ui && meta.expose !== 'public' && !ctx.session)
       throw new AffordancesError('unauthorized', `${meta.name} requires a session`)
 
     // 3. rate limit
-    const limit = await options.rateLimit?.({ request, action: meta.name, session: ctx.session })
+    const limit = ui
+      ? true
+      : await options.rateLimit?.({ request, action: meta.name, session: ctx.session })
     if (typeof limit === 'number')
       return fail(
         new AffordancesError('rate_limited', `Too many calls to ${meta.name}; retry in ${limit}s`),
@@ -189,14 +236,14 @@ export const createHandler = (options: HandlerOptions) => {
       )
 
     // 4. validate, 5. guard
-    const input = await validate(meta.input, body.data.input)
+    const input = await validate(meta.input, body.input)
     const before = await load(route, url, ctx)
-    const guard = meta.guard ? await meta.guard({ input, state: before.state, ctx }) : true
+    const guard = !ui && meta.guard ? await meta.guard({ input, state: before.state, ctx }) : true
     if (guard !== true)
       throw new AffordancesError('unavailable', guard || `${meta.name} is unavailable right now`)
 
     // 6. confirm
-    if (meta.expose === 'confirm' && body.data.confirm !== true)
+    if (!ui && meta.expose === 'confirm' && body.confirm !== true)
       throw new AffordancesError(
         'confirm_required',
         // only the summary: confirm_required itself tells the agent to resend with confirm: true once approved
@@ -258,7 +305,24 @@ export const createHandler = (options: HandlerOptions) => {
           ...(route.state?.nav && { nav: route.state.nav(state) }),
         })
       }
-      if (request.method === 'POST') return await call(request, route, url, ctx)
+      if (request.method === 'POST') {
+        const parsed = Call.safeParse(await request.json().catch(() => undefined))
+        const asked = request.headers.get(VIA_HEADER)?.toLowerCase() === 'ui'
+        const why = asked ? refused(request, url) : undefined
+        if (asked && why) fallBack(parsed.data?.action ?? 'an action', why)
+        const via = { [VIA_HEADER]: asked && !why ? 'ui' : 'agent' }
+        try {
+          if (!parsed.success)
+            throw new AffordancesError('invalid_input', 'Body must be { action, input?, confirm? }')
+          const response = await call(request, route, url, ctx, parsed.data, asked && !why)
+          response.headers.set(VIA_HEADER, via[VIA_HEADER])
+          return response
+        } catch (error) {
+          if (error instanceof AffordancesError) return fail(error, { headers: via })
+          console.error('[affordances]', error)
+          return fail(new AffordancesError('internal', 'Something went wrong'), { headers: via })
+        }
+      }
       return new Response(null, { status: 405, headers: { allow: 'GET, POST' } })
     } catch (error) {
       if (error instanceof AffordancesError) return fail(error)
