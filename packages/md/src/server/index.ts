@@ -5,6 +5,7 @@ export {
   createLlmsTxtHandler,
   createMdHandler,
   type CacheLifeProfile,
+  type ControlFlow,
   type LlmsCache,
   type LlmsFetchOptions,
   type LlmsFullOptions,
@@ -35,6 +36,7 @@ export {
   type SegmentParams,
   type SlotResult,
   type Slots,
+  type Swapped,
   type Uncached,
   UNCACHED_HEADER,
 } from './handler.ts'

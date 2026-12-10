@@ -5,7 +5,6 @@
 import {
   escapeRegExp,
   FlightDataError,
-  type fromDigest,
   headingOf,
   type Page,
   pageTitle,
@@ -35,6 +34,12 @@ import {
   twinUrl,
 } from './rules.ts'
 
+export type { Swapped }
+// what a control-flow error stands for: an error status, or a redirect to where
+export type ControlFlow =
+  | { status: 404 | 403 | 401 }
+  | { status: 301 | 302 | 303 | 307 | 308; location: string }
+
 // how a framework's own output reads: what the handler takes out of a page's html as it streams, what the
 // framework's control-flow errors stand for, and which of its requests and headers are its own
 export type OutputReader = {
@@ -43,7 +48,7 @@ export type OutputReader = {
   // takes the framework's own data out of the html as it streams (next's flight pushes), and says what it took
   strip: () => { write: (text: string) => string; end: () => string; swapped: () => Swapped }
   // the status or redirect a control-flow error's digest stands for (next's notFound(), redirect()), or undefined
-  digest: (digest: string) => ReturnType<typeof fromDigest>
+  digest: (digest: string) => ControlFlow | undefined
   // whether a digest is the framework's own and digest() can't read it (a newer next's): its markdown answers 502
   unknown: (digest: string) => boolean
   // a request for the framework's own payload rather than the page (next's RSC navigations), passed through as is
