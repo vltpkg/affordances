@@ -178,3 +178,27 @@ test('describeSite renders inputs as signatures: required, optional, enums, arra
   // descriptions and guards live in the page graph, not in every turn's prompt
   expect(text).not.toContain('Add a variant')
 })
+
+// pinned: an agent's call never asks for ui mode. its Origin is the site's own, so a marker would be admitted
+test('the client never sends x-affordances-via, so every call runs under agent rules', async () => {
+  const sent: Headers[] = []
+  const via: (string | null)[] = []
+  const watched: typeof fetch = async (input, init) => {
+    sent.push(new Headers(init?.headers))
+    const response = await fetcher(input, init)
+    if (init?.method === 'POST') via.push(response.headers.get('x-affordances-via'))
+    return response
+  }
+  const client = createClient(site, { fetch: watched })
+  await client.index()
+  await client.open('/')
+  await client.call('/', 'add', {})
+  await client.call('/', 'add', {})
+  expect(await client.call('/', 'order', {})).toMatchObject({ error: { code: 'confirm_required' } })
+  await client.call('/', 'order', {}, true)
+  expect(sent.length).toBe(6)
+  // the cookie calls send the site's own Origin, which is why the marker must never be there
+  expect(sent.some((headers) => headers.get('origin') === site)).toBe(true)
+  for (const headers of sent) expect(headers.has('x-affordances-via')).toBe(false)
+  expect(via).toEqual(['agent', 'agent', 'agent', 'agent'])
+})
