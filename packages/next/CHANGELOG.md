@@ -1,5 +1,12 @@
 # @affordances/next
 
+## 0.5.2
+
+### Patch Changes
+
+- @affordances/core@0.5.2
+  - @affordances/protocol@0.5.2
+
 ## 0.5.1
 
 ### Patch Changes
