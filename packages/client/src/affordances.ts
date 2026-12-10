@@ -9,13 +9,15 @@ export type AffordancesState = {
 }
 
 export type CallOptions = {
-  // who's calling: 'ui' when a person's own control calls the action through the endpoint, not an agent. a claim the
-  // server records, never a trust signal
+  // 'ui' when a person's own control calls the action: it asks the endpoint for UI mode, which a same-origin browser
+  // call gets (a Next server action's rules: no expose, guard, confirm or rate limit). it only asks; the server decides,
+  // and says which mode ran. never sent by a WebMCP tool, which is an agent
   via?: 'ui'
 }
 
 export type AffordancesHandlers = {
-  // after every call, e.g. to refresh server-rendered UI (next: router.refresh)
+  // after every call, e.g. to refresh server-rendered UI and follow delta.redirect (next: router.refresh, router.push).
+  // without it, a UI call's redirect is followed with location.assign, as a server action's would be
   onDelta?: (delta: Delta) => void
   // asked before a `confirm` action runs; resolve true to go ahead. window.confirm by default
   confirm?: (message: string) => boolean | Promise<boolean>
@@ -48,8 +50,18 @@ export type AffordancesClient = {
 
 const ask = (message: string) => window.confirm(message)
 
-const post = (url: string, body: object, { via }: CallOptions) =>
-  fetch(url, {
+// a bundler replaces process.env.NODE_ENV in a production build; unbundled, there's no process, which counts as dev
+const development = () => {
+  try {
+    return process.env.NODE_ENV !== 'production'
+  } catch {
+    return true
+  }
+}
+
+// the endpoint answers both modes in the same shapes, and says in a header which one ran
+const post = async (url: string, body: object, { via }: CallOptions) => {
+  const response = await fetch(url, {
     method: 'POST',
     headers: {
       'content-type': MEDIA_TYPE,
@@ -57,7 +69,9 @@ const post = (url: string, body: object, { via }: CallOptions) =>
       ...(via && { 'x-affordances-via': via }),
     },
     body: JSON.stringify(body),
-  }).then((response) => response.json() as Promise<Delta>)
+  })
+  return { delta: (await response.json()) as Delta, ran: response.headers.get('x-affordances-via') }
+}
 
 export const createAffordancesClient = ({
   path: initialPath,
@@ -73,6 +87,7 @@ export const createAffordancesClient = ({
   // the live tool registrations: aborting unregisters every one
   let tools: AbortController | undefined
   let connected = false
+  let warned = false
 
   const set = (next: Partial<AffordancesState>) => {
     state = { ...state, ...next }
@@ -95,11 +110,21 @@ export const createAffordancesClient = ({
   const call = async (action: string, input?: unknown, options: CallOptions = {}) => {
     // the page this call is for: a person who navigates while deciding approved this page's action, not the next one's
     const url = endpoint(path)
-    let delta = await post(url, { action, input }, options)
-    if (delta.error?.code === 'confirm_required' && (await confirm(delta.error.message)))
-      delta = await post(url, { action, input, confirm: true }, options)
+    const ui = options.via === 'ui'
+    let { delta, ran } = await post(url, { action, input }, options)
+    // a UI call never confirms: UI mode doesn't ask, and a call the server ran under agent rules instead is a
+    // misconfiguration to fix, not a prompt to answer
+    if (ui && ran === 'agent' && !warned && development()) {
+      warned = true
+      console.warn(
+        `[affordances] ${action}: the endpoint ran a UI call under agent rules (UI mode wasn't admitted), and the server log says why. Behind a proxy that rewrites Host, configure the site's public origin; where one is configured, it must be the origin this page was served from.`,
+      )
+    }
+    if (!ui && delta.error?.code === 'confirm_required' && (await confirm(delta.error.message)))
+      ({ delta } = await post(url, { action, input, confirm: true }, options))
     set({ lastDelta: delta })
-    onDelta?.(delta)
+    if (onDelta) onDelta(delta)
+    else if (ui && delta.redirect) location.assign(delta.redirect)
     await load().catch(() => {})
     return delta
   }

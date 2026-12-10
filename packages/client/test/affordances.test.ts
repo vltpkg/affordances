@@ -254,3 +254,89 @@ test('setHandlers swaps both handlers for calls already registered as tools', as
   expect(onDelta).toHaveBeenCalledOnce()
   expect(first).not.toHaveBeenCalled()
 })
+
+// the endpoint, as P1-graph answers: the same shapes in both modes, and a header saying which one ran
+const endpointAnswering = (mode: 'ui' | 'agent', body: object) =>
+  vi.fn(async (url: string, init: RequestInit = {}) => {
+    if (init.method !== 'POST') return graphResponse(url)
+    return Response.json(body, { headers: { 'x-affordances-via': mode } })
+  })
+
+test('decision 8, pinned: a WebMCP tool never sends the UI marker, a confirmed retry included', async () => {
+  const affordances = createAffordancesClient({ path: '/checkout', confirm: async () => true })
+  affordances.connect()
+  await settle()
+  // a snapshot: each call reloads the graph, which registers the tools again
+  for (const [name, tool] of Array.from(tools))
+    await tool.execute(name === 'lookup' ? {} : { sku: 'M' }, {})
+  // three tools (notify isn't available): addToCart and lookup post once, placeOrder twice (then its confirmed retry)
+  expect(posts()).toHaveLength(4)
+  expect(JSON.parse(posts().at(-1)!.body as string)).toMatchObject({ confirm: true })
+  for (const post of posts()) expect(post.headers).not.toHaveProperty('x-affordances-via')
+  // the positive control: the same client's UI call does send it
+  await affordances.call('addToCart', { sku: 'M' }, { via: 'ui' })
+  expect(posts().at(-1)!.headers).toHaveProperty('x-affordances-via', 'ui')
+})
+
+test('a UI call the server ran under agent rules warns once in development, and never retries with confirm', async () => {
+  vi.stubGlobal(
+    'fetch',
+    (fetchMock = endpointAnswering('agent', {
+      ok: false,
+      error: { code: 'confirm_required', message: 'Order 1 item' },
+    })),
+  )
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const confirm = vi.fn(async () => true)
+  const affordances = createAffordancesClient({ path: '/checkout', confirm })
+  const delta = await affordances.call('placeOrder', {}, { via: 'ui' })
+  await affordances.call('placeOrder', {}, { via: 'ui' })
+  expect(delta.error?.code).toBe('confirm_required')
+  expect(confirm).not.toHaveBeenCalled()
+  expect(posts()).toHaveLength(2)
+  expect(warn).toHaveBeenCalledOnce()
+  expect(warn.mock.calls[0]![0]).toContain("UI mode wasn't admitted")
+  warn.mockRestore()
+})
+
+test('in a production build the fallback stays quiet', async () => {
+  vi.stubEnv('NODE_ENV', 'production')
+  vi.stubGlobal('fetch', (fetchMock = endpointAnswering('agent', { ok: true })))
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await createAffordancesClient({ path: '/cart' }).call('removeItem', { sku: 'M' }, { via: 'ui' })
+  expect(warn).not.toHaveBeenCalled()
+  warn.mockRestore()
+  vi.unstubAllEnvs()
+})
+
+test('a UI call in UI mode never asks to confirm; with onDelta, the app follows the redirect', async () => {
+  vi.stubGlobal(
+    'fetch',
+    (fetchMock = endpointAnswering('ui', { ok: true, redirect: '/account/orders' })),
+  )
+  const assign = vi.fn()
+  vi.stubGlobal('location', { assign })
+  const confirm = vi.fn(async () => true)
+  const onDelta = vi.fn()
+  await createAffordancesClient({ path: '/checkout', confirm, onDelta }).call(
+    'placeOrder',
+    {},
+    { via: 'ui' },
+  )
+  expect(onDelta).toHaveBeenCalledWith({ ok: true, redirect: '/account/orders' })
+  // the app's onDelta owns navigation (as apps/example's router.push does), so the client doesn't go too
+  expect(assign).not.toHaveBeenCalled()
+  expect(confirm).not.toHaveBeenCalled()
+})
+
+test('without onDelta, a UI redirect assigns the location; an agent call reports it and never follows it', async () => {
+  vi.stubGlobal('fetch', (fetchMock = endpointAnswering('ui', { ok: true, redirect: '/done' })))
+  const assign = vi.fn()
+  vi.stubGlobal('location', { assign })
+  const affordances = createAffordancesClient({ path: '/checkout' })
+  await affordances.call('placeOrder', {}, { via: 'ui' })
+  expect(assign).toHaveBeenCalledWith('/done')
+  assign.mockClear()
+  expect((await affordances.call('placeOrder', {})).redirect).toBe('/done')
+  expect(assign).not.toHaveBeenCalled()
+})
