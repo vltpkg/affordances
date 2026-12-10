@@ -3,7 +3,7 @@ title: Markers
 description: Five components that say what a page's Markdown keeps, drops, says instead, and fills in.
 ---
 
-The converter finds a page's content on its own. Markers from `@affordances/md/react` make it exact. They're server components that render an `<affordances-md>` element with `display: contents`, so they don't change layout and ship no JavaScript.
+The converter finds a page's content on its own. Markers make it exact. Each one is an `<affordances-md>` element with `display: contents`, so it doesn't change layout, and the converter reads it from the HTML the server sends. In React, the components in `@affordances/md/react` render it. They're server components, so they ship no JavaScript.
 
 | Marker                  | Effect on the Markdown                                                       |
 | ----------------------- | ---------------------------------------------------------------------------- |
@@ -32,6 +32,20 @@ import { AgentMain, AgentSkip, AgentText } from '@affordances/md/react'
 - `data-affordances-md="show"` keeps an element that's hidden from people until they open it, such as a tab panel or an accordion's content (see [Tabs and accordions](/docs/plugins/md/conversion#tabs-and-accordions)). Like `<AgentOnly>`, it keeps the element it's on, not what's hidden inside it. It's only for content people can reach on the page, never to show agents something people can't see.
 - `<AgentOnly>` must say what the page already shows people, in a form an agent can read. It's not for content people can't see.
 - Links in `md` are treated like the page's links: made absolute and pointed at their Markdown twin (see [Links](/docs/plugins/md/conversion#links)), so `md="[Ann](/~ann)"` works from a client component, which has no origin during SSR. `<a href="/~ann"><AgentText md="Ann" /></a>` keeps its link too, so inside a link, give `md` text only: a link in it would be a link inside a link.
+
+## Without React
+
+For HTML that React doesn't render, such as HTML you pass to [`htmlToMarkdown`](/docs/plugins/md/converter) yourself, write the element. Each component renders one:
+
+| Component              | Element                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------- |
+| `<AgentMain>`          | `<affordances-md data-mode="main" style="display:contents">`                        |
+| `<AgentSkip>`          | `<affordances-md data-mode="skip" style="display:contents">`                        |
+| `<AgentOnly>`          | `<affordances-md data-mode="only" hidden>`                                          |
+| `<AgentText md block>` | `<affordances-md data-mode="text" data-md="…" data-block style="display:contents">` |
+| `<AgentSlot name>`     | `<affordances-md data-mode="slot" data-name="…" style="display:contents">`          |
+
+`data-block` is present only for a block. `style="display:contents"` keeps the element out of layout, and the converter doesn't need it. A marker must be in the HTML the server sends: one added in the browser never reaches the Markdown.
 
 ## Slots
 
