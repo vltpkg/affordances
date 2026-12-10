@@ -1,5 +1,13 @@
 # @affordances/cli
 
+## 0.1.6
+
+### Patch Changes
+
+- @affordances/mcp@0.5.2
+  - @affordances/next@0.5.2
+  - @affordances/protocol@0.5.2
+
 ## 0.1.5
 
 ### Patch Changes
