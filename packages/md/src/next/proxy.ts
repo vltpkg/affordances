@@ -9,6 +9,7 @@ import {
   aliasPath,
   apiRoute,
   handlerPath,
+  isExcluded,
   isLiteral,
   isPage,
   LINK,
@@ -32,7 +33,9 @@ const markdownPage = (request: Request, url: URL) => {
   const asked = isPage(url.pathname) && matches(request, url, rewrites.beforeFiles[1]!)
   const suffixed = suffixRegex.test(url.pathname) && matches(request, url, rewrites.afterFiles[1]!)
   if (!asked && !suffixed) return undefined
-  return isLiteral(url.pathname) ? url.pathname : mdPagePath(url.pathname)
+  const page = isLiteral(url.pathname) ? url.pathname : mdPagePath(url.pathname)
+  // a page md({ exclude }) leaves alone isn't a markdown request: the proxy gates it as the page it is
+  return isExcluded(page) ? undefined : page
 }
 const handlerUrl = (page: string, url: URL) => new URL(handlerPath(page) + url.search, url)
 
@@ -60,6 +63,8 @@ export const mdLink = (request: Request): string | undefined => {
 const pageLink = (request: Request, url: URL, markdown: () => boolean) => {
   if (!isPage(url.pathname) || apiRoute.test(url.pathname)) return
   if (!matches(request, url, { missing: notOursOrRsc }) || markdown()) return
+  // a page md({ exclude }) leaves alone has no twin to point at
+  if (isExcluded(mdPagePath(url.pathname))) return
   // resolved, so a path that starts with //host (/.//evil.test/x is one) is never handed out as another site's link
   const twin = new URL(mdPath(url.pathname), url)
   if (twin.origin !== url.origin) return

@@ -24,6 +24,7 @@ So an uncached twin takes about as long as its page's own render and transfer, p
 - **No page request at all** when the route's [`markdown.ts`](/docs/plugins/md/markdown-file) default export answers, or when an anonymous `Accept: text/markdown` request gets a `307` to the twin.
 - **Slots:** a page with [slots](/docs/plugins/md/markdown-file#slots) runs the fills it rendered in parallel, after the page.
 - **[`literalMd`](/docs/plugins/md/setup#pages-whose-url-ends-in-md) routes** cost a second render when the exact URL answers `404`.
+- **[Excluded](/docs/plugins/md/setup#pages-md-leaves-alone) URLs:** a `.md` or `Accept: text/markdown` request for one is the route's request plus one of the URL as it was asked for, answered as it came, never converted.
 - **Limits:**
   - `timeout`, 10 s by default, covers the whole render.
   - `maxBytes`, 16 MiB by default, limits the HTML kept after the Flight data is taken out.

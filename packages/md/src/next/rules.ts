@@ -5,6 +5,7 @@ import {
   accepts,
   aliasPath as serverAliasPath,
   hasTwin as serverHasTwin,
+  isExcluded as serverIsExcluded,
   isLiteral as serverIsLiteral,
   isPublicFile as serverIsPublicFile,
   MD_PATH,
@@ -71,6 +72,7 @@ export const rewrites = {
 
 // md/server's rules over this build's routes, as md() passed them through next's env
 export const isLiteral = (pathname: string) => serverIsLiteral(builtRoutes(), pathname)
+export const isExcluded = (page: string) => serverIsExcluded(builtRoutes(), page)
 export const aliasPath = (pathname: string) => serverAliasPath(builtRoutes(), pathname)
 export const isPublicFile = (pathname: string) => serverIsPublicFile(builtRoutes(), pathname)
 export const twinLocation = (target: URL, from: URL) =>

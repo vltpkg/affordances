@@ -24,6 +24,8 @@ export type MdRoutes = {
   literal: string[]
   // md({ aliases }): public url sources and the route urls they render
   aliases: [source: string, destination: string][]
+  // md({ exclude }): sources whose pages md leaves alone: no twin, no Link, no llms entry
+  exclude?: string[]
 }
 
 // where `affordances-md init` puts next's route handler; a request made straight to it skipped a page-scoped gate
@@ -96,6 +98,14 @@ export const isLiteral = (routes: MdRoutes, pathname: string) => {
     literal.length > 0 && /\.md$/i.test(pathname) && literal.some((route) => route.test(pathname))
   )
 }
+
+// md({ exclude }): whether md leaves a page alone, matched against the page a request is for (/admin/x for /admin/x.md
+// and /admin/x asked for with Accept), as next matches a source: case-insensitive
+const excludeRoutes = compiled((routes) =>
+  (routes.exclude ?? []).map((source) => sourceRegex(source)),
+)
+export const isExcluded = (routes: MdRoutes, page: string) =>
+  excludeRoutes(routes).some((source) => source.test(page))
 
 // md({ aliases }), each compiled once per build
 const aliasRules = compiled((routes) =>
@@ -254,6 +264,7 @@ export const pageRoute = (
 export const hasTwin = (routes: MdRoutes, pathname: string) => {
   const path = pathname.replace(/(.)\/$/, '$1')
   if (!(path === '/' || pageRegex.test(path) || isLiteral(routes, path))) return false
+  if (isExcluded(routes, path)) return false
   // a file in public/, which next serves before a dynamic page could answer for it
   if (isPublicFile(routes, path)) return false
   if (!routes.pages.length) return true
@@ -274,7 +285,9 @@ export const negotiate = (
   if (request.headers.has(RENDER_HEADER) || passthrough(request)) return undefined
   const asked = isPage(url.pathname) && present(request, url, accepts[0]!)
   if (!asked && !suffixRegex.test(url.pathname)) return undefined
-  return isLiteral(routes, url.pathname) ? url.pathname : mdPagePath(url.pathname)
+  const page = isLiteral(routes, url.pathname) ? url.pathname : mdPagePath(url.pathname)
+  // an excluded page's request is the page's own, as if md weren't there
+  return isExcluded(routes, page) ? undefined : page
 }
 
 // the Link value for a page response, `</x.md>; rel="alternate"; type="text/markdown"`, when its url has a twin;

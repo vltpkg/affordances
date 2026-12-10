@@ -102,6 +102,29 @@ An alias doesn't route anything. Your proxy or rewrite still sends the page ther
 - It's matched the way Next routes a page: case-sensitively and with no empty segment. `/Package/@babel/core.md` gets the page's HTML converted, never `markdown.ts`.
 - The handler reads it against the URL that was requested, which is the URL your proxy gated, so nothing a request sends can choose a route. A request made straight to `/api/affordances/md/…` still never runs a `markdown.ts`.
 
+## Pages md leaves alone
+
+Some of an app isn't for agents to read as Markdown: an admin UI, or an API that serves its own formats. List those URLs as `exclude`, as Next sources:
+
+```ts title="next.config.ts"
+export default withMd(nextConfig, { exclude: ['/admin/:path*', '/payload-api/:path*'] })
+```
+
+An excluded URL gets what it would get without md:
+
+- **No twin:** `/admin/users.md` and `/admin/users` asked for with `Accept: text/markdown` get exactly what Next serves for that URL. Here that's the admin page for `users.md`, and the admin page; for a `.md` URL nothing serves, it's Next's 404.
+- **No `Link` header**, and no twin links to it in other pages' Markdown.
+- **No entry in `llms.txt` or `llms-full.txt`**, even when `pages()` or `sections()` names it. A link you write as an object (`{ url, title }`) is yours, and stays.
+
+The sources:
+
+- **How they're matched:** like [`literalMd`](#pages-whose-url-ends-in-md)'s (Next's rewrite syntax, case-insensitive), against the page a request is for. So `'/admin/:path*'` covers `/admin`, `/admin/users` and `/admin/users.md`.
+- **Invalid ones:** a source Next would reject throws when the config loads.
+- **What they win over:** `literalMd`, an [alias](#public-urls-your-proxy-maps-onto-routes) (matched by its public URL, as it's requested), and a route's [`markdown.ts`](/docs/plugins/md/markdown-file), which doesn't run.
+- **Part of a route:** a route `exclude` covers wholly gets no `Link` rule at all. One it covers in part (`'/docs/drafts/:path*'` under `app/docs/[...slug]`) keeps its rule, and one more rule, after the app's own, takes the `Link` back on the excluded URLs. A `Link` your `next.config` sets on those same URLs goes with it, so set that one from your `proxy.ts` instead.
+
+Next's rewrites still send an excluded `.md` or `Accept` request to the Markdown route, which answers it with the URL as it was asked for: one more request through your server, never a conversion. [`mdProxy`](#with-a-proxyts) and `mdRewrite` treat it as the page request it is.
+
 ## Advertise it
 
 Every page answers with a `Link` header pointing at its Markdown twin, so an agent that fetched the HTML can find it:

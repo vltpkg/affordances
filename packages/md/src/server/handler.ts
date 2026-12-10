@@ -23,6 +23,7 @@ import {
   ADOPT_HEADER,
   handlerPrefix,
   hasTwin,
+  isExcluded,
   isLiteral,
   LINK,
   mdPagePath,
@@ -756,6 +757,13 @@ export const createMdHandler = (options: MdServerOptions) => {
     // to the handler's url (/api/affordances/md/x) skipped a page-scoped proxy.ts gate, so it never gets a markdown.ts
     const direct = handlerPrefix.test(url.pathname)
     const asked = url.pathname.replace(handlerPrefix, '') || '/'
+    // a page md({ exclude }) leaves alone: the url as it was asked for, answered as if md weren't there (the page itself,
+    // or the 404 of a .md url nothing serves), never converted
+    const routes = options.routes()
+    if (isExcluded(routes, isLiteral(routes, asked) ? asked : mdPagePath(asked))) {
+      const target = pageUrl(request, options, asked + url.search)
+      return target ? passPage(request, target, options) : fail(400, 'Not a page on this site')
+    }
     if (isLiteral(options.routes(), asked) && !request.headers.has(RENDER_HEADER)) {
       const markdown = present(request, url, accepts[0]!) && !readerOf(options).passthrough(request)
       const found = markdown
@@ -1236,8 +1244,21 @@ const siteIndex = async (request: Request, options: LlmsServed): Promise<SiteInd
 // stand, while /products/[slug] needs the app to name its pages
 const staticRoutes = (routes: MdRoutes, index?: SiteIndex) =>
   [...new Set([...(index?.routes.map((r) => r.route) ?? []), ...routes.pages])].filter(
-    (route) => !route.includes('['),
+    (route) => !route.includes('[') && listed(routes, route),
   )
+
+// a path the llms files may list: any but a page md({ exclude }) leaves alone, wherever the path came from (the
+// site index, md()'s pages, pages() or sections())
+const listed = (routes: MdRoutes, path: string) =>
+  !URL.canParse(path, 'http://page') || !isExcluded(routes, new URL(path, 'http://page').pathname)
+const listedPages = (routes: MdRoutes, sections: LlmsSection[]): LlmsSection[] =>
+  sections.map((section) => ({
+    ...section,
+    ...(section.pages && {
+      pages: section.pages.filter((link) => typeof link !== 'string' || listed(routes, link)),
+    }),
+    ...(section.sections && { sections: listedPages(routes, section.sections) }),
+  }))
 
 // the public markdown of each page: its own url asked for with Accept: text/markdown, as an anonymous agent would,
 // through the rewrites and proxy.ts, so each page renders in a request of its own. not its twin: on a literalMd route
@@ -1499,7 +1520,9 @@ export const createLlmsFullHandler = ({ pages, append, ...given }: LlmsFullOptio
   const publicCache = checked(given)
   return async (caller: Request): Promise<Response> => {
     const { request, options, index, routes, cache } = await publicSite(caller, given, publicCache)
-    const list = pages ? await pages(request, routes) : routes
+    const list = (pages ? await pages(request, routes) : routes).filter(
+      (page) => typeof page !== 'string' || listed(given.routes(), page),
+    )
     const paths = list.filter((page) => typeof page === 'string')
     const links = twinLinks(given.routes(), new URL(request.url))
     // the site's own markdown (an object page's markdown(), append) starts alongside the renders, never after them,
@@ -1664,7 +1687,7 @@ export const createLlmsTxtHandler = ({
   return async (caller: Request): Promise<Response> => {
     const { request, options, index, routes, cache } = await publicSite(caller, given, publicCache)
     const lists: LlmsSection[] = sections
-      ? await sections(request, routes)
+      ? listedPages(given.routes(), await sections(request, routes))
       : [{ title: 'Pages', pages: routes }]
     const abs = (path: string) => new URL(path, request.url).href
     const twin = (path: string) => abs(mdPath(path))

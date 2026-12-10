@@ -20,6 +20,7 @@ import {
   HANDLERS_ENV,
   PUBLIC_ENV,
   publicPattern,
+  EXCLUDE_ENV,
   LITERAL_ENV,
   ROUTES_ENV,
   scanApp,
@@ -145,6 +146,46 @@ const aliasAlternates = (aliases: Record<string, string>): Header[] =>
     }))
   })
 
+// a few of a source's urls, each shape of it (a repeated param as none, one or two segments), to tell how much of it
+// md({ exclude }) covers: only those the source itself matches. a param's value is one no folder or source names, so
+// a sample never stands for a url it isn't
+const SAMPLE = 'md-sample-0'
+const samples = (source: string) => {
+  let paths = ['']
+  for (const segment of source.split('/').slice(1)) {
+    const param = /^:\w+(?:\([^)]*\))?([*+?])?$/.exec(segment)
+    const kind = param?.[1]
+    const options = !param
+      ? [segment.replace(/:\w+(?:\([^)]*\))?/g, SAMPLE).replace(/\\(.)/g, '$1')]
+      : kind === '*'
+        ? ['', SAMPLE, `${SAMPLE}/${SAMPLE}`]
+        : kind === '+'
+          ? [SAMPLE, `${SAMPLE}/${SAMPLE}`]
+          : kind === '?'
+            ? ['', SAMPLE]
+            : [SAMPLE]
+    paths = paths.flatMap((path) => options.map((option) => (option ? `${path}/${option}` : path)))
+    paths = paths.slice(0, 64)
+  }
+  const own = sourceRegex(source)
+  return paths.map((path) => path || '/').filter((path) => own.test(path))
+}
+
+// how much of a page's or an alias's source md({ exclude }) covers: all of it, when every url of it is excluded (it
+// gets no Link rule), and the exclude sources that cover some of it, when the source matches one of theirs (each gets
+// a rule taking the Link back on its own urls)
+const coverage = (
+  source: string,
+  excluded: { source: string; regex: RegExp; samples: string[] }[],
+) => {
+  if (!excluded.length) return { all: false, partly: [] }
+  const paths = samples(source)
+  const all =
+    paths.length > 0 && paths.every((path) => excluded.some(({ regex }) => regex.test(path)))
+  const own = sourceRegex(source)
+  return { all, partly: all ? [] : excluded.filter((e) => e.samples.some((p) => own.test(p))) }
+}
+
 // a rule already setting Link on a page's source (Affordances' rel="affordances") gets ours appended, split into
 // the same parts: next keeps only the last value of a header two rules set, so a separate rule would replace it
 const withAlternates = (
@@ -152,8 +193,27 @@ const withAlternates = (
   pages: string[],
   aliases: Record<string, string>,
   files: string[] = [],
+  exclude: string[] = [],
 ): Header[] => {
-  const bySource = new Map(alternates(pages).map(({ source, parts }) => [source, parts]))
+  const excluded = exclude.map((source) => ({
+    source,
+    regex: sourceRegex(source),
+    samples: samples(source),
+  }))
+  // a page or alias md({ exclude }) covers wholly gets no Link; one it covers in part keeps its rules, and the
+  // excluded urls take the Link back (clears, last of all)
+  const clears = new Set<string>()
+  const kept = (source: string) => {
+    const { all, partly } = coverage(source, excluded)
+    for (const { source: covering } of partly) clears.add(covering)
+    return !all
+  }
+  const bySource = new Map(
+    alternates(pages.filter((route) => kept(toSource(route)))).map(({ source, parts }) => [
+      source,
+      parts,
+    ]),
+  )
   const claimed = new Set<string>()
   // new rules, never the app's own changed in place. every rule setting Link on the source gets it, since the last wins
   const merged = user.flatMap((rule) => {
@@ -172,7 +232,11 @@ const withAlternates = (
     .map(({ source, value }) => ({ source, headers: [{ key: 'Link', value }] }))
   // first, so a Link the app sets itself on a broader source still wins; an alias's after a page's, since it's the
   // public url's own
-  return [...own, ...aliasAlternates(aliases), ...publicLinks(files), ...merged]
+  const keptAliases = Object.fromEntries(Object.entries(aliases).filter(([source]) => kept(source)))
+  // after everything, the app's own rules too: on a url md leaves alone, md's Link doesn't ride along with the app's.
+  // a Link next.config sets on such a url itself goes with it, so set it from proxy.ts there instead
+  const cleared = [...clears].map((source) => ({ source, headers: [{ key: 'Link', value: '' }] }))
+  return [...own, ...aliasAlternates(keptAliases), ...publicLinks(files), ...merged, ...cleared]
 }
 const isLink = (header: { key: string }) => header.key.toLowerCase() === 'link'
 
@@ -225,11 +289,21 @@ export type MdOptions = {
   // route answers. { '/package/@:scope/:name/:rest*': '/package/@:scope%2F:name/:rest*' } lets /package/@babel/core
   // get its Link header, twin links and app/package/[pkg]/markdown.ts. the first that matches wins
   aliases?: Record<string, string>
+  // urls md leaves alone, as next sources (['/admin/:path*']): no twin (.md and Accept: text/markdown get what they'd
+  // get without md), no Link header, no entry in llms.txt or llms-full.txt. matched against the page a request is for,
+  // so '/admin/:path*' covers /admin/users.md too; it wins over literalMd, aliases and a route's markdown.ts
+  exclude?: string[]
 }
 
 // a next config wrapper, like createMDX(): md()(config), or withAffordances(config, { plugins: [md()] })
 export const md =
-  ({ root = process.cwd(), link = true, literalMd = [], aliases = {} }: MdOptions = {}) =>
+  ({
+    root = process.cwd(),
+    link = true,
+    literalMd = [],
+    aliases = {},
+    exclude = [],
+  }: MdOptions = {}) =>
   <C extends Config>(config: C): C => {
     // read once, when next loads its config; a page or markdown.ts added during next dev shows up after a restart
     // the cacheLife profiles a publicCache can name, next's own and next.config's
@@ -245,7 +319,7 @@ export const md =
     const generated = writeMarkdownRoutes(root, markdown, problems, profiles)
     const cacheLife = cacheLifeEnv(life, config.expireTime)
     // a source next would reject throws here, not on the first request
-    for (const source of literalMd) sourceRegex(source)
+    for (const source of [...literalMd, ...exclude]) sourceRegex(source)
     checkAliases(aliases, pages)
     const aliased = Object.entries(aliases)
     linkRegrowth(
@@ -262,6 +336,7 @@ export const md =
         ...(files.length && { [PUBLIC_ENV]: JSON.stringify(files) }),
         ...(cacheLife && { [CACHE_LIFE_ENV]: cacheLife }),
         ...(literalMd.length && { [LITERAL_ENV]: JSON.stringify(literalMd) }),
+        ...(exclude.length && { [EXCLUDE_ENV]: JSON.stringify(exclude) }),
         ...(aliased.length && { [ALIASES_ENV]: JSON.stringify(aliased) }),
         // the token mdProxy's adopt and rewrite carry a gate's answer to the handler with: new on each build, and the same
         // in every process of it, since next build loads the config before it starts its workers, which inherit its env.
@@ -292,7 +367,7 @@ export const md =
       },
       headers: async () => {
         const user = (await config.headers?.()) ?? []
-        return link ? withAlternates(user, pages, aliases, files) : user
+        return link ? withAlternates(user, pages, aliases, files, exclude) : user
       },
       // the handler imports @affordances/md/routes; point it at this app's generated one
       ...(generated && {

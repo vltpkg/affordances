@@ -42,6 +42,7 @@ export {
 } from './handler.ts'
 export {
   hasTwin,
+  isExcluded,
   isLiteral,
   LINK,
   linkFor,

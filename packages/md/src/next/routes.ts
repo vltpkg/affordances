@@ -442,6 +442,10 @@ export const LITERAL_ENV = 'AFFORDANCES_MD_LITERAL'
 
 export const builtLiteral = (): string[] => strings(process.env.AFFORDANCES_MD_LITERAL)
 
+// md({ exclude }): sources whose pages md leaves alone, passed to the handlers the same way
+export const EXCLUDE_ENV = 'AFFORDANCES_MD_EXCLUDE'
+export const builtExclude = (): string[] => strings(process.env.AFFORDANCES_MD_EXCLUDE)
+
 // md({ aliases }): public url shapes and the app/ routes they render, passed to the handlers the same way
 export const ALIASES_ENV = 'AFFORDANCES_MD_ALIASES'
 
@@ -461,8 +465,9 @@ const routesFrom = perEnv((): MdRoutes => ({
   public: builtPublic(),
   literal: builtLiteral(),
   aliases: builtAliases(),
+  exclude: builtExclude(),
 }))
 export const builtRoutes = () =>
   routesFrom(
-    `${process.env.AFFORDANCES_MD_ROUTES}\0${process.env.AFFORDANCES_MD_HANDLERS}\0${process.env.AFFORDANCES_MD_PUBLIC}\0${process.env.AFFORDANCES_MD_LITERAL}\0${process.env.AFFORDANCES_MD_ALIASES}`,
+    `${process.env.AFFORDANCES_MD_ROUTES}\0${process.env.AFFORDANCES_MD_HANDLERS}\0${process.env.AFFORDANCES_MD_PUBLIC}\0${process.env.AFFORDANCES_MD_LITERAL}\0${process.env.AFFORDANCES_MD_ALIASES}\0${process.env.AFFORDANCES_MD_EXCLUDE}`,
   )
