@@ -36,8 +36,12 @@ const appManifest = async (): Promise<Manifest> =>
 const originOf = (given: HandlerOptions['origin']) => given ?? process.env.AFFORDANCES_ORIGIN
 let said = false
 
-type Next = () => Promise<{ response: Response }> | { response: Response }
-type Args = { request: Request; next: Next }
+// start's request middleware arguments, as much of them as this reads: next() gives start's own result, which this
+// returns as it came
+type Args<Result extends { response: Response }> = {
+  request: Request
+  next: () => Promise<Result> | Result
+}
 
 // src/start.ts: createStart(() => ({ requestMiddleware: [createMiddleware().server(affordances())] }))
 export const affordances = (options: AffordancesOptions = {}) => {
@@ -62,7 +66,10 @@ export const affordances = (options: AffordancesOptions = {}) => {
     return (await routes).some((route) => match(route, pathname))
   }
 
-  return async ({ request, next }: Args) => {
+  return async <Result extends { response: Response }>({
+    request,
+    next,
+  }: Args<Result>): Promise<Response | Result> => {
     const url = new URL(request.url)
     if (url.pathname === WELL_KNOWN_PATH && request.method === 'GET')
       return (await ready())(request)
