@@ -31,15 +31,15 @@ WebMCP is read from `document.modelContext`, falling back to the earlier `naviga
 
 ### Props
 
-| Prop      | Type                                               | Description                                                                        |
-| --------- | -------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `path`    | `string`                                           | The current page's path and query. Change it on navigation.                        |
-| `onDelta` | `(delta: Delta) => void`                           | Called after every call. In Next, `router.refresh()` re-renders server components. |
-| `confirm` | `(message: string) => boolean \| Promise<boolean>` | Asked before a `confirm` action runs. Defaults to `window.confirm`.                |
+| Prop      | Type                                               | Description                                                                                                                                                                                                         |
+| --------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`    | `string`                                           | The current page's path and query. Change it on navigation.                                                                                                                                                         |
+| `onDelta` | `(delta: Delta) => void`                           | Called after every call. In Next, `router.refresh()` re-renders server components; follow `delta.redirect` here too. Without it, a redirect from your own control (`via: 'ui'`) is followed with `location.assign`. |
+| `confirm` | `(message: string) => boolean \| Promise<boolean>` | Asked before a `confirm` action runs. Defaults to `window.confirm`.                                                                                                                                                 |
 
 ### useAffordances
 
-Inside the provider, `useAffordances()` returns `{ graph, call, lastDelta }`. `graph` is the page's graph, or `null` while it loads or when the page has none. `call(action, input)` calls an action the way a tool would, including the confirm step, and resolves to the delta. `lastDelta` is the most recent delta from any call, or `null`.
+Inside the provider, `useAffordances()` returns `{ graph, call, lastDelta }`. `graph` is the page's graph, or `null` while it loads or when the page has none. `call(action, input, options?)` calls an action the way a tool would, including the confirm step, and resolves to the delta. `lastDelta` is the most recent delta from any call, or `null`.
 
 ```tsx
 'use client'
@@ -87,6 +87,20 @@ import { AffordancesDevtools } from '@affordances/react/dev'
 Press ⌥A (Alt+A) to toggle it. It outlines every `[data-affordances-action]` control with its action's name: solid when the action is available, dashed with the reason when it isn't. It also shows the last delta.
 
 [`@affordances/lint`](/docs/guides/lint) warns when a control calls a server action outside an `<Affordance>`.
+
+### Call options
+
+`call`'s third argument is for your own controls, outside Next.js server actions:
+
+| Option | Type     | Description                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `via`  | `'ui'`   | A person's own control. It asks the endpoint for UI mode, a server action's rules, which only a same-origin call from your own pages gets (see [UI mode](/docs/guides/tanstack-start/getting-started#ui-mode)). It never runs the confirm step. The response's `x-affordances-via` header says which mode ran; when it says `agent`, the client warns once in development. WebMCP tools never send it. |
+| `path` | `string` | The page whose action it is, when that isn't the current page, such as a footer's signup whose action lives on `/`. It must be a path on this site: starting with one `/`, with no backslash. A URL, `//host` or anything else throws before anything is sent.                                                                                                                                         |
+
+```tsx
+const { call } = useAffordances()
+await call('subscribe', { email }, { via: 'ui', path: '/' })
+```
 
 ## Without React
 
