@@ -48,7 +48,9 @@ md's middleware runs before yours (`order: 'pre'`). It also adds a route at `/[.
 
 ## llms.txt and llms-full.txt
 
-md writes both at build from the twins, with the options in [llms.txt](/docs/plugins/md/llms):
+Choose by which kind of page your site has more of.
+
+**Mostly prerendered (Astro's default):** md writes both files at build, from the twins, with the options in [llms.txt](/docs/plugins/md/llms):
 
 ```js title="astro.config.mjs"
 md({
@@ -61,8 +63,49 @@ md({
 
 - **On-demand pages** have no HTML at build. `llms.txt` lists them by their link, without a description, and `llms-full.txt` leaves out their text.
 - **Without `site`,** md writes neither file and says why.
-- **Your own files win:** if your app has its own `llms.txt` or `llms-full.txt` route, md leaves that one alone.
 - **`llms: false`** writes neither.
+
+**Mostly on demand:** serve both files on demand, as routes of your own:
+
+```ts title="src/pages/llms.txt.ts"
+import { createLlmsTxtHandler } from '@affordances/md/astro/llms'
+
+export const prerender = false
+export const GET = createLlmsTxtHandler({ summary: 'Studio goods in small runs.' })
+```
+
+```ts title="src/pages/llms-full.txt.ts"
+import { createLlmsFullHandler } from '@affordances/md/astro/llms'
+
+export const prerender = false
+export const GET = createLlmsFullHandler()
+```
+
+- **What you get:** each page renders in process, through Astro's pipeline, as its twin does. Every on-demand page comes with its text, and the links name the origin the file was asked for. A prerendered page is linked without its text.
+- **md writes neither file at build** once your app serves it.
+- **Why they're your routes and not md's:** the options take functions (`sections`, `pages`), which a route of yours can hold. md's integration can't pass them from `astro.config` into the server.
+
+## The origin links name
+
+- **What Astro trusts:** Astro builds a request's URL from its `Host` header only when the host matches `security.allowedDomains`. Otherwise the URL is `http://localhost:<port>`, which names no site.
+- **Why it doesn't trust Host:** a page on another name that resolves to your server can send any Host it likes.
+
+md and `@affordances/astro` each pick an origin from what's trusted, in their own order:
+
+|     | md's links (twins, `llms.txt`, `llms-full.txt`) | The graph's UI-mode admission                                                                     |
+| --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1   | the request's URL, when Astro trusted its Host  | the configured origin: `affordances({ origin })`, then `AFFORDANCES_ORIGIN`, then `site`'s origin |
+| 2   | `AFFORDANCES_ORIGIN`                            | the request's URL, when Astro trusted its Host                                                    |
+| 3   | `site`'s origin                                 | the request's `Host` header                                                                       |
+| 4   | no origin: links relative to the site           |                                                                                                   |
+
+**Why the orders differ:**
+
+- **md:** links should name the origin the reader actually asked, so a trusted request URL comes first.
+- **The graph's UI mode:** this is a check that a page's call came from your own site, so the origin you configured comes first. It refuses a page on another name that resolves to your server.
+- **The Host header:** UI mode falls back to it only to admit a call. md never builds a link from it, because a link from an untrusted Host could be poisoned into a cached `llms.txt`.
+
+**Set `site` or `AFFORDANCES_ORIGIN` on a deployed site.** With neither, and no `allowedDomains`, md's links are relative.
 
 ## Options
 
