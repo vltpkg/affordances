@@ -8,6 +8,7 @@
       "@affordances/core",
       "@affordances/client",
       "@affordances/react",
+      "@affordances/vue",
       "@affordances/next",
       "@affordances/mcp",
       "@affordances/lint",
