@@ -33,9 +33,26 @@ import { AgentMain, AgentSkip, AgentText } from '@affordances/md/react'
 - `<AgentOnly>` must say what the page already shows people, in a form an agent can read. It's not for content people can't see.
 - Links in `md` are treated like the page's links: made absolute and pointed at their Markdown twin (see [Links](/docs/plugins/md/conversion#links)), so `md="[Ann](/~ann)"` works from a client component, which has no origin during SSR. `<a href="/~ann"><AgentText md="Ann" /></a>` keeps its link too, so inside a link, give `md` text only: a link in it would be a link inside a link.
 
-## Without React
+## Astro
 
-For HTML that React doesn't render, such as HTML you pass to [`htmlToMarkdown`](/docs/plugins/md/converter) yourself, write the element. Each component renders one:
+The same five, with the same props, are Astro components in `@affordances/md/astro/components`. They render on the server with no JavaScript, and render the element React's do:
+
+```astro title="src/pages/products/[slug].astro"
+---
+import { AgentMain, AgentText } from '@affordances/md/astro/components'
+---
+
+<AgentMain>
+  <h1>{product.name}</h1>
+  <AgentText md={product.variants.map((v) => v.sku).join(', ')}>
+    <VariantSwatches variants={product.variants} />
+  </AgentText>
+</AgentMain>
+```
+
+## The element
+
+For HTML no component renders, such as HTML you pass to [`htmlToMarkdown`](/docs/plugins/md/converter) yourself, write the element. Each component, in every framework, renders one:
 
 | Component              | Element                                                                             |
 | ---------------------- | ----------------------------------------------------------------------------------- |

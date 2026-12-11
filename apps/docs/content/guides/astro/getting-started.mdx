@@ -1,0 +1,72 @@
+---
+title: Getting started
+description: Add md to an existing Astro app, mark up a page for agents, and see what prerendered pages can and can't do.
+---
+
+You need an Astro 7 app, on Node (`@astrojs/node`) or Cloudflare Workers. The steps below add md, which serves every page as Markdown. The page graph comes [later](#the-page-graph).
+
+## 1. Install
+
+<Install pkgs="@affordances/md" />
+
+## 2. Add the integration
+
+```js title="astro.config.mjs"
+import { md } from '@affordances/md/astro'
+import { defineConfig } from 'astro/config'
+
+export default defineConfig({
+  site: 'https://shop.example',
+  integrations: [md()],
+})
+```
+
+`site` gives `llms.txt` its links. Every other option is on [md on Astro](/docs/plugins/md/astro#options).
+
+## 3. Mark up a page
+
+md finds a page's content on its own. [Markers](/docs/plugins/md/markers) make it exact. On Astro, they're components from `@affordances/md/astro/components`, rendered on the server with no JavaScript:
+
+```astro title="src/pages/products/[slug].astro"
+---
+import { AgentText } from '@affordances/md/astro/components'
+---
+
+<AgentText md={product.variants.map((v) => v.sku).join(', ')}>
+  {product.variants.map((v) => <span>{v.sku}</span>)}
+</AgentText>
+```
+
+The Markdown says `TEE-S, TEE-M`, while people still see the swatches.
+
+## 4. Check it
+
+Build and preview the app, then ask for a page's twin:
+
+```bash
+curl localhost:4321/about.md
+```
+
+## Prerendered pages
+
+Astro prerenders pages by default. A prerendered page is a file the host serves without running your app, so md does its work at build, and some things a request would give it aren't there:
+
+- **Its twin** is written at build, beside its HTML: `about.md` for `/about`.
+- **Its `<head>`** gets `<link rel="alternate" type="text/markdown" href="/about.md">`, so an agent reading the page finds the twin.
+- **A `Link` header** only where the adapter serves the headers Astro gives each prerendered page (`adapterFeatures.staticHeaders`). `@astrojs/node` doesn't, so on Node the `<link>` tag is what agents find.
+- **No `Accept: text/markdown`:** the host serves the HTML file before any code runs. Agents use the `.md` URL.
+- **No request:** the twin is converted from the built HTML, so it's the same for everyone. A page whose Markdown depends on who's asking, such as a cart, needs `export const prerender = false`.
+
+A page rendered on demand gets all of these from md's middleware: its twin at its own URL, `Accept: text/markdown`, the `Link` header, and your `src/middleware.ts` running for the twin as for the page, so a page gated there is gated for its Markdown too.
+
+`llms.txt` and `llms-full.txt` are written at build. On-demand pages have no HTML then, so `llms.txt` lists them by their link only, and `llms-full.txt` leaves out their text.
+
+## The page graph
+
+**Coming.** The page graph will give each page's state and actions to agents at its URL, and register them as WebMCP tools in the browser, as [`@affordances/tanstack-start`](/docs/guides/tanstack-start) does. This section will show how to add it to the same app. Until then, md works on its own.
+
+## Next
+
+- [md on Astro](/docs/plugins/md/astro): on-demand pages, the llms files' options, and `astro dev`.
+- [Markers](/docs/plugins/md/markers): all five, and what each does to the Markdown.
+- [Conversion](/docs/plugins/md/conversion): what md keeps and drops from a page.
