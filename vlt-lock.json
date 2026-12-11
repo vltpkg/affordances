@@ -1749,6 +1749,7 @@
     "workspace~apps+nuxt-example @affordances/md": "prod workspace:* workspace~packages+md",
     "workspace~apps+nuxt-example @affordances/nuxt": "prod workspace:* workspace~packages+nuxt",
     "workspace~apps+nuxt-example @affordances/ui": "prod workspace:* workspace~packages+ui",
+    "workspace~apps+nuxt-example @affordances/vue": "prod workspace:* workspace~packages+vue",
     "workspace~apps+sveltekit-example @fontsource-variable/geist-mono": "dev ^5.3.1 ~npm~@fontsource-variable+geist-mono@5.3.1",
     "workspace~apps+sveltekit-example @fontsource-variable/geist": "dev ^5.3.1 ~npm~@fontsource-variable+geist@5.3.1",
     "workspace~apps+sveltekit-example @fontsource/geist-pixel": "dev ^5.3.1 ~npm~@fontsource+geist-pixel@5.3.1",

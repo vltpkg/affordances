@@ -1,5 +1,19 @@
 <script setup lang="ts">
-const { data } = await useFetch('/api/orders', { key: 'orders' })
+import type { loadOrders } from '../../../server/lib/orders'
+
+// the orders from the page's own state (its graph), each with its time formatted on the server (the storefront route),
+// as apps/example's server component does, so hydration can't disagree
+const { data: state } = await usePageState<ReturnType<typeof loadOrders>>()
+const { data: storefront } = await useFetch('/api/storefront/orders', { key: 'storefront:orders' })
+const data = computed(
+  () =>
+    state.value && {
+      orders: state.value.entities.orders.map((order) => ({
+        ...order,
+        placed: storefront.value?.placed[order.id] ?? '',
+      })),
+    },
+)
 useHead({ title: 'Orders · Acme Store' })
 </script>
 

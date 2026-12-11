@@ -8,7 +8,7 @@ const link =
   'rounded-sm text-muted-foreground transition-colors duration-150 ease-out outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30'
 
 // the store's own pages beyond the shop aren't built in the demo; these hrefs are where a shop keeps them.
-// the shop column lists the categories from /api/shell
+// the shop column lists the categories from /api/storefront/shell
 const columns = computed<[string, [string, string][]][]>(() => [
   [
     'Shop',

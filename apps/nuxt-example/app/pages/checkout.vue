@@ -1,5 +1,10 @@
 <script setup lang="ts">
-const { data } = await useFetch('/api/cart', { key: 'cart' })
+import { affordance } from '@affordances/vue'
+import type { CartState } from '../../server/lib/cart'
+
+// the cart to be ordered, from the page's own state (its graph)
+const { data: state } = await usePageState<CartState>()
+const data = computed(() => state.value?.entities)
 useHead({ title: 'Checkout · Acme Store' })
 
 const reassurance = [
@@ -10,11 +15,10 @@ const reassurance = [
 ]
 
 const short = computed(() => data.value?.cart.items.find((i) => i.quantity > i.stock))
-const { pending, error, submit } = useSubmit()
-// then the orders, as apps/example's redirect does; the refetch has already cleared the header's count
-const place = async (event: SubmitEvent) => {
-  if (await submit(event, '/api/orders')) await navigateTo('/account/orders')
-}
+// a person's own submit runs placeOrder in UI mode, with no confirm; its redirect to the orders is followed by the
+// provider's onDelta (app.vue), after the refetch that clears the header's count
+const { pending, error, submit } = useUiCall()
+const place = (event: SubmitEvent) => submit(event, 'placeOrder')
 </script>
 
 <template>
@@ -49,8 +53,7 @@ const place = async (event: SubmitEvent) => {
       <div class="mt-4">
         <Totals :count="data.cart.count" :total="data.cart.subtotal" />
       </div>
-      <!-- seam (P4-graph): v-bind="affordance('placeOrder')" marks this form -->
-      <form class="mt-8" @submit.prevent="place">
+      <form v-bind="affordance('placeOrder')" class="mt-8" @submit.prevent="place">
         <SubmitButton :pending="pending" size="lg" class="h-9 w-full text-sm" :disabled="!!short">
           Place order
         </SubmitButton>

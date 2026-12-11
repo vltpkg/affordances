@@ -3,7 +3,7 @@ import { SearchIcon, ShoppingBagIcon, UserRoundIcon } from '@lucide/vue'
 import type { Category } from '~~/server/lib/content'
 import { searchHref } from '~/utils/search'
 
-// both come from /api/shell, so refreshNuxtData() after a cart change updates the count
+// both come from /api/storefront/shell, which the provider's onDelta refetches after every call, so the count follows
 defineProps<{ cartCount: number; categories: Category[] }>()
 
 const focus = 'outline-none focus-visible:ring-2 focus-visible:ring-ring/30'

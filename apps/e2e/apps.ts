@@ -17,6 +17,8 @@ export type Feature =
   | 'agent-view'
   // a person's controls are the framework's own form actions (native forms, with or without JS), not UI-mode calls
   | 'form-actions'
+  // read-only storefront routes (/api/storefront/*) for what a page shows beyond its state
+  | 'storefront'
 
 export type App = {
   // the workspace directory, from the repo root
@@ -71,11 +73,13 @@ export const apps: Record<string, App> = {
   nuxt: {
     dir: 'apps/nuxt-example',
     port: 4413,
-    features: ['md', 'members', 'ssr-search'],
+    features: ['md', 'members', 'ssr-search', 'graph', 'ui', 'webmcp', 'storefront'],
     onDemand: ['/', '/products/heavyweight-tee', '/cart'],
     prerendered: ['/pages/about'],
     // md's module option site, in nuxt.config: build-time output (the prerendered twins) may name it
     configuredOrigin: 'http://localhost:3006',
+    // md's own site option comes before AFFORDANCES_ORIGIN on every framework, so md/nuxt's llms links name it
+    canonicalOrigin: 'http://localhost:3006',
   },
 }
 

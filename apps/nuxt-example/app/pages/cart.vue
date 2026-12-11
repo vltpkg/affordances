@@ -1,13 +1,20 @@
 <script setup lang="ts">
+import { affordance } from '@affordances/vue'
 import { MinusIcon, PlusIcon } from '@lucide/vue'
 import { cn } from 'cn'
+import type { CartState } from '../../server/lib/cart'
 import { buttonVariants } from '~/utils/ui'
 
-const { data } = await useFetch('/api/cart', { key: 'cart' })
+// the cart from the page's own state (its graph), and what it upsells from the storefront route
+const { data: state } = await usePageState<CartState>()
+const { data: storefront } = await useFetch('/api/storefront/cart', { key: 'storefront:cart' })
+const data = computed(
+  () => state.value && { ...state.value.entities, upsell: storefront.value?.upsell ?? [] },
+)
 useHead({ title: 'Cart · Acme Store' })
 
 // one for all the cart's forms: while one change runs, the others wait for its fresh state
-const { pending, error, submit } = useSubmit()
+const { pending, error, submit } = useUiCall()
 
 const slugOf = (href: string) => href.split('/').at(-1)!
 </script>
@@ -46,11 +53,11 @@ const slugOf = (href: string) => href.split('/').at(-1)!
             }}<span class="font-mono text-xs">{{ item.sku }}</span>
           </p>
           <div class="mt-3 flex items-center gap-2">
-            <!-- seam (P4-graph): v-bind="affordance('updateQuantity', { sku })" marks this form -->
             <!-- the pressed button's name and value come with the form data -->
             <form
+              v-bind="affordance('updateQuantity', { sku: item.sku })"
               class="flex h-7 items-center rounded-md border"
-              @submit.prevent="submit($event, '/api/cart/update')"
+              @submit.prevent="submit($event, 'updateQuantity')"
             >
               <input type="hidden" name="sku" :value="item.sku" />
               <SubmitButton
@@ -79,8 +86,10 @@ const slugOf = (href: string) => href.split('/').at(-1)!
                 <PlusIcon />
               </SubmitButton>
             </form>
-            <!-- seam (P4-graph): v-bind="affordance('removeItem', { sku })" marks this form -->
-            <form @submit.prevent="submit($event, '/api/cart/remove')">
+            <form
+              v-bind="affordance('removeItem', { sku: item.sku })"
+              @submit.prevent="submit($event, 'removeItem')"
+            >
               <input type="hidden" name="sku" :value="item.sku" />
               <SubmitButton :pending="pending" variant="ghost" class="text-muted-foreground">
                 Remove

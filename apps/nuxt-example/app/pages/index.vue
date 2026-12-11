@@ -3,7 +3,7 @@ import { cn } from 'cn'
 import { searchHref } from '~/utils/search'
 import { buttonVariants } from '~/utils/ui'
 
-const { data } = await useFetch('/api/home')
+const { data } = await useFetch('/api/storefront/home', { key: 'storefront:home' })
 useHead({ title: 'Acme Store' })
 
 const heading = 'text-lg font-semibold tracking-tight'

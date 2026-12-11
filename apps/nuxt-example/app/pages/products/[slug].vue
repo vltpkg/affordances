@@ -1,21 +1,29 @@
 <script setup lang="ts">
 import { AgentText } from '@affordances/md/vue'
+import { affordance } from '@affordances/vue'
 import { ChevronRightIcon } from '@lucide/vue'
 import { cn } from 'cn'
 import { searchHref } from '~/utils/search'
+import type { ProductState } from '../../../server/lib/product'
 import { input } from '~/utils/ui'
 import { remaining } from '~/utils/variant'
 
 const route = useRoute()
 const slug = route.params.slug as string
-const { data, error } = await useFetch(`/api/products/${encodeURIComponent(slug)}`)
-if (error.value || !data.value)
+// the product and the person's cart from the page's own state (its graph); its copy, reviews and related products from
+// the storefront route, whose 404 is the page's
+const { data: storefront, error } = await useFetch(
+  `/api/storefront/products/${encodeURIComponent(slug)}`,
+  { key: `storefront:product:${slug}` },
+)
+const { data: state } = await usePageState<ProductState>()
+if (error.value || !storefront.value || !state.value)
   throw createError({
     statusCode: error.value?.statusCode ?? 404,
     statusMessage: 'Not found',
     fatal: true,
   })
-const page = data as Ref<NonNullable<typeof data.value>>
+const page = computed(() => ({ ...storefront.value!, ...state.value!.entities }))
 
 const product = computed(() => page.value.product)
 const available = computed(() => product.value.variants.filter((v) => remaining(v) > 0))
@@ -40,9 +48,9 @@ const availability = computed(() => {
 
 const sku = ref(open.value?.sku)
 const quantity = ref(1)
-const { pending, error: failure, submit } = useSubmit()
+const { pending, error: failure, submit } = useUiCall()
 const add = async (event: SubmitEvent) => {
-  if (!(await submit(event, '/api/cart/add'))) return
+  if (!(await submit(event, 'addToCart'))) return
   quantity.value = 1
   sku.value = open.value?.sku
 }
@@ -98,8 +106,16 @@ const heading = 'text-lg font-semibold tracking-tight'
       </p>
       <p class="mt-6 max-w-prose text-pretty text-muted-foreground">{{ product.description }}</p>
 
-      <!-- seam (P4-graph): v-bind="affordance('addToCart', { sku })" for a single variant marks this form -->
-      <form class="mt-8" @submit.prevent="add">
+      <form
+        v-bind="
+          affordance(
+            'addToCart',
+            product.variants.length === 1 ? { sku: product.variants[0]!.sku } : undefined,
+          )
+        "
+        class="mt-8"
+        @submit.prevent="add"
+      >
         <fieldset v-if="product.option">
           <legend class="text-sm font-medium">{{ product.option }}</legend>
           <div class="mt-2 grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">

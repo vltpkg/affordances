@@ -2,7 +2,7 @@
 import { cn } from 'cn'
 import { buttonVariants, type ButtonSize, type ButtonVariant } from '~/utils/ui'
 
-// disabled while its form submits (pending comes from useSubmit), so a double click doesn't submit twice
+// disabled while its form submits (pending comes from useUiCall), so a double click doesn't submit twice
 const props = defineProps<{
   pending?: boolean
   disabled?: boolean
