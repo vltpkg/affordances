@@ -1,3 +1,4 @@
+import { md } from '@affordances/md/sveltekit/vite'
 import adapter from '@sveltejs/adapter-node'
 import { sveltekit } from '@sveltejs/kit/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -17,8 +18,10 @@ export default defineConfig({
       },
       adapter: adapter(),
       // only the routes that opt in (prerender = true) are prerendered, without following their links: the footer
-      // links to a shop's own pages (shipping, faq and the rest), which the demo doesn't build, as in apps/example
-      prerender: { crawl: false },
+      // links to a shop's own pages (shipping, faq and the rest), which the demo doesn't build, as in apps/example.
+      // without the crawl, each prerendered page's markdown twin is an entry of its own
+      prerender: { crawl: false, entries: ['*', '/pages/about.md'] },
     }),
+    md(),
   ],
 })

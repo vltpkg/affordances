@@ -1439,6 +1439,7 @@
     "workspace~apps+sveltekit-example vite": "dev ^8.4.2 ~npm~vite@8.4.2~peer.487665366c5f6138",
     "workspace~apps+sveltekit-example zod": "dev ^4.6.7 ~npm~zod@4.6.7",
     "workspace~apps+sveltekit-example @affordances/example-store": "dev workspace:* workspace~packages+example-store",
+    "workspace~apps+sveltekit-example @affordances/md": "dev workspace:* workspace~packages+md",
     "workspace~apps+sveltekit-example @affordances/ui": "dev workspace:* workspace~packages+ui",
     "workspace~apps+tanstack-start-example @tailwindcss/vite": "dev ^4.3.5 ~npm~@tailwindcss+vite@4.3.5~peer.ece607439f4fd365",
     "workspace~apps+tanstack-start-example @types/react-dom": "dev ^19.3.0 ~npm~@types+react-dom@19.3.0~peer.f18d9ecf01787eaa",
