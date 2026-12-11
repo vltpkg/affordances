@@ -68,6 +68,13 @@ export const apps: Record<string, App> = {
     onDemand: ['/', '/products/heavyweight-tee', '/cart'],
     prerendered: ['/pages/about'],
   },
+  nuxt: {
+    dir: 'apps/nuxt-example',
+    port: 4413,
+    features: ['md', 'members', 'ssr-search'],
+    onDemand: ['/', '/products/heavyweight-tee', '/cart'],
+    prerendered: ['/pages/about'],
+  },
 }
 
 export const appName = process.env.E2E_APP ?? ''

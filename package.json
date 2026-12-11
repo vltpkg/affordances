@@ -13,6 +13,7 @@
     "test:e2e:tanstack-start": "cd apps/e2e && vlt run test:e2e:tanstack-start",
     "test:e2e:astro": "cd apps/e2e && vlt run test:e2e:astro",
     "test:e2e:sveltekit": "cd apps/e2e && vlt run test:e2e:sveltekit",
+    "test:e2e:nuxt": "cd apps/e2e && vlt run test:e2e:nuxt",
     "typecheck": "vlr --recursive --if-present --bail typecheck",
     "lint": "oxlint",
     "fmt": "oxfmt",
