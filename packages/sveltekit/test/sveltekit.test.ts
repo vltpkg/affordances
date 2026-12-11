@@ -274,3 +274,30 @@ test("cookies an action's run sets through kit's event are on the call's respons
   expect(set).toEqual(['sid'])
   expect(response.headers.getSetCookie()).toEqual(['sid=new; Path=/'])
 })
+
+test("adapter-node's ORIGIN is a configured origin: a rebound page is refused and a proxy admitted; under an envPrefix, a url not from the Host is", async () => {
+  const ui = { 'x-affordances-via': 'ui', 'sec-fetch-site': 'same-origin' }
+  // adapter-node with ORIGIN builds every request's url from it, whatever Host the request names
+  const at = (host: string, origin: string) => {
+    const request = new Request('https://shop.example/cart', {
+      method: 'POST',
+      headers: { 'content-type': MEDIA_TYPE, host, origin, ...ui },
+      body: JSON.stringify({ action: 'addToCart', input: { sku: 'T' } }),
+    })
+    return { request, url: new URL(request.url) }
+  }
+  for (const env of [{ ORIGIN: 'https://shop.example' }, {}]) {
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
+    const { affordancesHandle } = await app()
+    const handle = affordancesHandle()
+    const via = async (host: string, origin: string) =>
+      (await handle({ event: at(host, origin), resolve: html })).headers.get('x-affordances-via')
+    // a rebound page: the attacker's name for the Host and the Origin, the browser's same-origin
+    expect(await via('evil.example', 'http://evil.example')).toBe('agent')
+    // behind a proxy that sends its own Host, the site's page
+    expect(await via('internal:3000', 'https://shop.example')).toBe('ui')
+    // the site's page, asked on its own name
+    expect(await via('shop.example', 'https://shop.example')).toBe('ui')
+    vi.unstubAllEnvs()
+  }
+})
