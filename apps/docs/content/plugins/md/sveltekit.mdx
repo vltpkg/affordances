@@ -76,6 +76,21 @@ They take the options in [llms.txt](/docs/plugins/md/llms), and render each page
 - **On demand (the default):** every page SvelteKit renders on demand comes with its text. A prerendered page is linked without its text.
 - **Prerendered** (`export const prerender = true`): every prerendered page comes with its text, and pages rendered on demand are linked without theirs. Set `paths.origin` (SvelteKit 3; it replaced `prerender.origin`) so their links name your site, not SvelteKit's placeholder origin.
 
+## The origin links name
+
+A twin's `url` and canonical `Link`, and every link in llms.txt and llms-full.txt, name one origin. md never takes it from a request's `Host` header: adapter-node without `ORIGIN` builds the request's URL from that header (as `https://`), and anyone can send one.
+
+**On demand:**
+
+1. `AFFORDANCES_ORIGIN`, read as the server runs.
+2. `paths.origin` in `sveltekit()`.
+3. The request's URL, where something besides its `Host` made it: adapter-node's `ORIGIN`, `vite dev`, and Cloudflare Workers.
+4. Otherwise none: links are relative to the site (`/cart.md`), and the server says once to set an origin.
+
+**While prerendering:** `paths.origin`, else relative, since SvelteKit's placeholder origin names no site.
+
+**On Cloudflare Workers,** the platform builds the request's URL from the hostname it came in on, and Cloudflare only routes your own hostnames to your worker, so md trusts it. Links name the hostname the request came in on. With a custom domain and `workers.dev` both on, a `workers.dev` request links to `workers.dev`. Set `AFFORDANCES_ORIGIN` or `paths.origin`, or turn `workers.dev` off, if you want one name.
+
 ## Options
 
 `md()` takes the options it takes on Next.js:
