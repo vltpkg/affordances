@@ -55,6 +55,10 @@ export type MdIntegration = { name: string; hooks: Hooks }
 
 const RESOLVED = `\0${BUILD_MODULE}`
 
+// the origin a twin is written at when the site has none: reserved, so nothing on a page names it, and taken out of
+// the markdown afterwards
+const NO_ORIGIN = 'https://no-origin.invalid'
+
 // a url's twin path as a file under the build's client directory
 const fileOf = (dir: URL, path: string) => new URL(`.${path}`, dir)
 
@@ -163,7 +167,9 @@ export const md = ({
       'astro:build:done': async ({ dir, pages, logger }) => {
         const fs = process.getBuiltinModule('node:fs/promises')
         const at = routes()
-        const origin = site ?? 'http://localhost'
+        // without site, a twin written at build can't know the site's origin: its links are relative to the site, never
+        // a localhost of the build's
+        const origin = site ?? NO_ORIGIN
         let written = 0
         for (const { pathname } of pages) {
           const page = `/${pathname}`.replace(/(.)\/$/, '$1')
@@ -171,14 +177,19 @@ export const md = ({
           if (!hasTwin(at, page)) continue
           const built = await htmlOf(dir, pathname)
           if (!built) continue
-          const markdown = renderToFile(built.html, { url: new URL(page, origin).href, routes: at })
-          if (markdown === undefined) continue
+          const rendered = renderToFile(built.html, { url: new URL(page, origin).href, routes: at })
+          if (rendered === undefined) continue
+          const markdown = site ? rendered : rendered.split(NO_ORIGIN).join('')
           const twin = mdPath(page)
           await fs.writeFile(fileOf(dir, twin), markdown)
           written += 1
           if (link) await fs.writeFile(built.file, withAlternate(built.html, twin))
         }
         logger.info(`wrote ${written} markdown ${written === 1 ? 'twin' : 'twins'}`)
+        if (written && !site)
+          logger.warn(
+            "the twins' links are relative to the site, since it has no url: set site in astro.config (site: 'https://shop.example') to name it.",
+          )
         if (llms === false) return
         if (!site) {
           logger.warn(

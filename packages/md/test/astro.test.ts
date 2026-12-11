@@ -163,8 +163,17 @@ test("at build without the site's url: twins, and a warning instead of the llms 
   const log = logger()
   await done(integration, url, log)
   expect(existsSync(path.join(dir, 'about.md'))).toBe(true)
+  // a twin written without the site's url links relative to the site, never to a localhost of the build's
+  const home = readFileSync(path.join(dir, 'index.md'), 'utf8')
+  expect(home).toContain('url: "/"')
+  expect(home).toContain('[About](/about.md)')
+  expect(home).not.toMatch(
+    /localhost|127\.0\.0\.1|sveltekit-prerender|no-origin\.invalid|https?:\/\//,
+  )
   expect(existsSync(path.join(dir, 'llms.txt'))).toBe(false)
-  expect(String(log.warn.mock.calls[0]![0])).toContain('Set site in astro.config')
+  const warned = log.warn.mock.calls.map(([message]) => String(message))
+  expect(warned.some((message) => message.includes('relative to the site'))).toBe(true)
+  expect(warned.some((message) => message.includes('Set site in astro.config'))).toBe(true)
   const off = md({ llms: false })
   setup(off, project(), 'https://shop.test')
   const other = built(project())
@@ -416,6 +425,7 @@ test('links name the trusted url, AFFORDANCES_ORIGIN, then site, then no origin,
     }
     const txt = await (await createLlmsTxtHandler()({ request: untrusted('/llms.txt') })).text()
     expect(txt).toContain('[/cart](/cart.md)')
+    expect(txt).not.toContain('localhost')
   }
   vi.unstubAllEnvs()
 })

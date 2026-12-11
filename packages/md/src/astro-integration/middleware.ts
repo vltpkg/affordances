@@ -58,6 +58,16 @@ export const render = async (url: URL, init: RequestInit) => {
 // (and a link from the untrusted Host could be poisoned into a cached file). so: the request's url when astro trusted
 // its Host; else the site's own origin, AFFORDANCES_ORIGIN (as a deploy sets it, for the graph too) or astro.config's
 // site; else links relative to the site, without an origin
+// a file's text without an origin: its links relative to the site, and llms.txt's heading, which names the host when
+// given no title, naming none
+const relative = (text: string, origin: string) =>
+  text
+    .split(`${origin}/`)
+    .join('/')
+    .replace(
+      new RegExp(`^# ${new URL(origin).host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'),
+      '# This site',
+    )
 export const served = async (request: Request, answer: (request: Request) => Promise<Response>) => {
   const url = new URL(request.url)
   if (url.host === request.headers.get('host')) return answer(request)
@@ -68,7 +78,7 @@ export const served = async (request: Request, answer: (request: Request) => Pro
   if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response
   const headers = new Headers(response.headers)
   headers.delete('content-length')
-  const text = (await response.text()).split(`${url.origin}/`).join('/')
+  const text = relative(await response.text(), url.origin)
   return new Response(text, { status: response.status, statusText: response.statusText, headers })
 }
 
