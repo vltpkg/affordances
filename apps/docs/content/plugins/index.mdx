@@ -11,7 +11,7 @@ The graph gives agents a page's state and actions. Plugins give them more, from 
 
 ## Add a plugin
 
-On Next.js, the first framework Affordances supports, install its package, pass it to `withAffordances`, and add its route handler. For Markdown:
+On Next.js, install its package, pass it to `withAffordances`, and add its route handler. For Markdown:
 
 <Install pkgs="@affordances/md" run="@affordances/md init" />
 
@@ -22,4 +22,4 @@ import { md } from '@affordances/md/next'
 export default withAffordances(nextConfig, { name: 'Store', plugins: [md()] })
 ```
 
-Each plugin's page covers its setup in full. To write your own, see [Plugins](/docs/guides/nextjs/plugins) in the Next.js guide.
+On TanStack Start, Astro, SvelteKit and Nuxt, md is the framework's own plugin, integration or module instead: see [Markdown](/docs/plugins/md) for each. Each plugin's page covers its setup in full. To write your own, see [Plugins](/docs/guides/nextjs/plugins) in the Next.js guide.

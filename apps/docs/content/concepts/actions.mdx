@@ -32,6 +32,8 @@ export const addToCart = defineAction({
 
 `defineAction` returns an async function. On Next.js it's a valid server action: pass it to `<form action>`, call it from a client component, or use it with `useActionState`. It accepts a plain object, a `FormData`, or `(previousState, FormData)`, and validates the input against the schema before `run` sees it.
 
+On the other frameworks, a page's own controls reach the action another way: on SvelteKit through a form action (`formAction`), and on TanStack Start, Astro and Nuxt through the page's client in UI mode, for actions declared `ui: true`. Each framework's guide shows its file names too, since the examples here use Next.js's `app/` paths.
+
 The same export carries the action's metadata. Codegen finds it by its `name`, which must be a string literal, and the route handler uses it to describe and run the action for agents.
 
 ## What agents see
