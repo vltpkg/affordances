@@ -74,8 +74,9 @@ const kit = async ({ building = false } = {}) => {
     building,
   })
   const fetched: { url: string; headers: Headers }[] = []
+  // kit's event.fetch takes a path, resolved on the page's own origin, as well as a url
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    const request = new Request(input, init)
+    const request = new Request(typeof input === 'string' ? new URL(input, site) : input, init)
     const { pathname } = new URL(request.url)
     fetched.push({ url: pathname, headers: request.headers })
     if (pathname === '/secret' && !request.headers.get('cookie'))
@@ -176,4 +177,27 @@ test('llms.txt renders each twin in process: md answers the twin url, event.fetc
   // pages, never twin urls: kit would answer those over the network
   expect(fetched.every(({ url }) => !url.endsWith('.md'))).toBe(true)
   expect(fetched.map(({ url }) => url)).toContain('/cart')
+})
+
+// kit's prerender.origin when the app sets none
+const atKit = (url: string) => {
+  const request = new Request(`http://sveltekit-prerender${url}`)
+  return { request, url: new URL(request.url) }
+}
+test("while kit prerenders at its own placeholder origin, md's files link relative to the site, never sveltekit-prerender", async () => {
+  const { mdHandle, createLlmsTxtHandler, fetched } = await kit({ building: true })
+  const { event } = await kit({ building: true })
+  const asKit = (url: string) => ({ ...atKit(url), fetch: event(url).fetch })
+  const twin = await mdHandle()({ event: asKit('/pages/about.md'), resolve: resolveHtml })
+  const text = await twin.text()
+  expect(text).toContain('url: "/pages/about"')
+  expect(text).toContain('[Cart](/cart.md)')
+  expect(text).not.toMatch(
+    /localhost|127\.0\.0\.1|sveltekit-prerender|no-origin\.invalid|https?:\/\//,
+  )
+  const txt = await (await createLlmsTxtHandler()(asKit('/llms.txt'))).text()
+  expect(txt).toContain('[/cart](/cart.md)')
+  expect(txt).not.toMatch(/sveltekit-prerender|no-origin\.invalid/)
+  // event.fetch is only ever given a path, on kit's own origin
+  expect(fetched.every(({ url }) => url.startsWith('/'))).toBe(true)
 })

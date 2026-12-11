@@ -70,13 +70,40 @@ const renderVia =
     const found = pageRoute(mdRoutes(), url.pathname, { strict: false })
     if (!found || found.handler || (!building && isPrerendered(url.pathname)))
       return new Response('Not Found', { status: 404, headers: { 'content-type': 'text/plain' } })
-    return event.fetch(url, init)
+    // its path, which kit resolves on its own origin, in process: md's url may be a stand-in origin (see served)
+    return event.fetch(url.pathname + url.search, init)
   }
 const adapter = (event: Event, options: MdHandlerOptions = {}): MdAdapter => ({
   routes: mdRoutes,
   reader: sveltekitReader,
   render: renderVia(event, options),
 })
+
+// while kit prerenders, a request's origin is kit's prerender.origin, http://sveltekit-prerender unless the app set
+// one: a name of kit's, which no site has. a file written then links relative to the site instead, so md answers it at
+// a reserved origin and takes that out
+const KIT_ORIGIN = 'http://sveltekit-prerender'
+const NO_ORIGIN = 'https://no-origin.invalid'
+// a file's text without an origin: its links relative to the site, and llms.txt's heading, which names the host when
+// given no title, naming none
+const relative = (text: string, origin: string) =>
+  text
+    .split(`${origin}/`)
+    .join('/')
+    .replace(
+      new RegExp(`^# ${new URL(origin).host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'),
+      '# This site',
+    )
+const served = async (request: Request, answer: (request: Request) => Promise<Response>) => {
+  const url = new URL(request.url)
+  if (!building || url.origin !== KIT_ORIGIN) return answer(request)
+  const response = await answer(new Request(new URL(url.pathname + url.search, NO_ORIGIN), request))
+  if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response
+  const headers = new Headers(response.headers)
+  headers.delete('content-length')
+  const text = relative(await response.text(), NO_ORIGIN)
+  return new Response(text, { status: response.status, statusText: response.statusText, headers })
+}
 
 // the <link> a page's head gets: a prerendered page's is what kit's crawler follows to write its twin
 const alternate = (pathname: string) =>
@@ -88,7 +115,7 @@ export const mdHandle =
   (options: MdHandlerOptions = {}) =>
   async <E extends Event>({ event, resolve }: { event: E; resolve: Resolve<E> }) => {
     if (negotiate(mdRoutes(), event.request, sveltekitReader.passthrough) !== undefined)
-      return createMdHandler({ ...options, ...adapter(event, options) })(event.request)
+      return served(event.request, createMdHandler({ ...options, ...adapter(event, options) }))
     const twinned = build.link && hasTwin(mdRoutes(), event.url.pathname)
     let added = false
     const response = await resolve(event, {
@@ -119,11 +146,17 @@ export const mdHandle =
 export const createLlmsTxtHandler =
   (options: LlmsTxtOptions = {}) =>
   (event: Event) =>
-    serverLlmsTxtHandler({ ...options, ...adapter(event), index: () => false })(event.request)
+    served(
+      event.request,
+      serverLlmsTxtHandler({ ...options, ...adapter(event), index: () => false }),
+    )
 export const createLlmsFullHandler =
   (options: LlmsFullOptions = {}) =>
   (event: Event) =>
-    serverLlmsFullHandler({ ...options, ...adapter(event), index: () => false })(event.request)
+    served(
+      event.request,
+      serverLlmsFullHandler({ ...options, ...adapter(event), index: () => false }),
+    )
 
 export {
   type LlmsCache,
