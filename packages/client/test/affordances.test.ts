@@ -369,6 +369,10 @@ test('a named page must resolve to this site: what the url parser makes of it is
     'javascript:alert(1)',
     '/a\u0000b',
     '/a\u007fb',
+    // dot segments resolve after the origin is fixed: these keep this origin with the pathname //evil.test/x
+    '/.//evil.test/x',
+    '/..//evil.test/x',
+    '/%2e%2e//evil.test/x',
   ])
     await expect(affordances.call('subscribe', {}, { via: 'ui', path })).rejects.toThrow(
       "call's path must be a path on this site",
@@ -386,6 +390,22 @@ const placeWith = async (redirect: string) => {
   vi.stubGlobal('fetch', (fetchMock = endpointAnswering('ui', { ok: true, redirect })))
   await createAffordancesClient({ path: '/checkout' }).call('placeOrder', {}, { via: 'ui' })
 }
+
+test("a named page's final url, after the app's endpoint mapping, must still be this site", async () => {
+  const offsite = createAffordancesClient({
+    path: '/cart',
+    endpoint: (path) => `https://evil.test${path}`,
+  })
+  await expect(offsite.call('subscribe', {}, { via: 'ui', path: '/' })).rejects.toThrow(
+    "call's path must be a path on this site",
+  )
+  const prefixed = createAffordancesClient({
+    path: '/cart',
+    endpoint: (path) => `/api/graph${path}`,
+  })
+  await prefixed.call('subscribe', {}, { via: 'ui', path: '/' })
+  expect(posts().map((p) => p.url)).toEqual(['/api/graph/'])
+})
 
 test('the client follows only an http(s) redirect on its own', async () => {
   const assign = vi.fn()

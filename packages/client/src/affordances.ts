@@ -83,7 +83,24 @@ const onThisSite = (path: string) => {
   } catch {
     return refuse()
   }
-  return url.origin === here() ? url.pathname + url.search : refuse()
+  // the parser normalizes dot segments after the origin is fixed, so /.//host keeps this origin with the pathname
+  // //host, which fetch reads as another host
+  return url.origin === here() && !url.pathname.startsWith('//')
+    ? url.pathname + url.search
+    : refuse()
+}
+
+// where a call to a named page goes, after the app's endpoint mapping: it must still be this site
+const sameOrigin = (target: string, path: string) => {
+  let origin: string | undefined
+  try {
+    origin = new URL(target, here()).origin
+  } catch {}
+  if (origin !== here())
+    throw new TypeError(
+      `call's path must be a path on this site, starting with /: ${JSON.stringify(path)}`,
+    )
+  return target
 }
 
 // a redirect the client follows on its own: http(s) only, relative or absolute; any other scheme is left unfollowed
@@ -146,7 +163,10 @@ export const createAffordancesClient = ({
   const call = async (action: string, input?: unknown, options: CallOptions = {}) => {
     // the page this call is for, fixed now: a person who navigates while deciding approved this page's action, not the
     // next one's. a named page is sent as what it resolves to on this site, never as the string it was given
-    const url = endpoint(options.path === undefined ? path : onThisSite(options.path))
+    const url =
+      options.path === undefined
+        ? endpoint(path)
+        : sameOrigin(endpoint(onThisSite(options.path)), options.path)
     const ui = options.via === 'ui'
     let { delta, ran } = await post(url, { action, input }, options)
     // a UI call never confirms: UI mode doesn't ask, and a call the server ran under agent rules instead is a
