@@ -419,9 +419,11 @@ test('links name the trusted url, AFFORDANCES_ORIGIN, then site, then no origin,
       await createLlmsTxtHandler()({ request: untrusted('/llms.txt') }),
       await createLlmsFullHandler()({ request: untrusted('/llms-full.txt') }),
     ]) {
+      const canonical = response.headers.get('link') ?? ''
       const { text, origins } = await linksOf(response)
       expect(origins).toEqual(new Set())
       expect(text).not.toContain('evil.example')
+      expect(canonical).not.toMatch(/https?:\/\//)
     }
     const txt = await (await createLlmsTxtHandler()({ request: untrusted('/llms.txt') })).text()
     expect(txt).toContain('[/cart](/cart.md)')
