@@ -50,6 +50,13 @@ export const apps: Record<string, App> = {
     // astro.config's site: build-time output (the prerendered twins) may name it
     configuredOrigin: 'http://localhost:3003',
   },
+  sveltekit: {
+    dir: 'apps/sveltekit-example',
+    port: 4412,
+    features: ['md', 'members', 'ssr-search'],
+    onDemand: ['/', '/products/heavyweight-tee', '/cart'],
+    prerendered: ['/pages/about'],
+  },
 }
 
 export const appName = process.env.E2E_APP ?? ''
