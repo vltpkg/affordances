@@ -16,6 +16,9 @@ export default defineConfig({
           filename.split(/[/\\]/).includes('node_modules') ? undefined : true,
       },
       adapter: adapter(),
+      // only the routes that opt in (prerender = true) are prerendered, without following their links: the footer
+      // links to a shop's own pages (shipping, faq and the rest), which the demo doesn't build, as in apps/example
+      prerender: { crawl: false },
     }),
   ],
 })
