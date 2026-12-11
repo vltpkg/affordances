@@ -94,9 +94,16 @@ const relative = (text: string, origin: string) =>
       new RegExp(`^# ${new URL(origin).host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'),
       '# This site',
     )
+let warned = false
 const served = async (request: Request, answer: (request: Request) => Promise<Response>) => {
   const url = new URL(request.url)
   if (!building || url.origin !== KIT_ORIGIN) return answer(request)
+  if (!warned) {
+    warned = true
+    console.warn(
+      "[@affordances/md] prerendered markdown links relative to the site, since it has no url: set paths.origin in svelte.config (paths: { origin: 'https://shop.example' }) to name it.",
+    )
+  }
   const response = await answer(new Request(new URL(url.pathname + url.search, NO_ORIGIN), request))
   if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response
   const headers = new Headers(response.headers)

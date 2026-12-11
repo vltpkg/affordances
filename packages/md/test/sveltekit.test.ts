@@ -186,6 +186,7 @@ const atKit = (url: string) => {
 }
 test("while kit prerenders at its own placeholder origin, md's files link relative to the site, never sveltekit-prerender", async () => {
   const { mdHandle, createLlmsTxtHandler, fetched } = await kit({ building: true })
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const { event } = await kit({ building: true })
   const asKit = (url: string) => ({ ...atKit(url), fetch: event(url).fetch })
   const twin = await mdHandle()({ event: asKit('/pages/about.md'), resolve: resolveHtml })
@@ -201,4 +202,9 @@ test("while kit prerenders at its own placeholder origin, md's files link relati
   expect(txt).not.toMatch(/sveltekit-prerender|no-origin\.invalid/)
   // event.fetch is only ever given a path, on kit's own origin
   expect(fetched.every(({ url }) => url.startsWith('/'))).toBe(true)
+  // the build says so, once, and names the setting
+  const origin = warn.mock.calls
+    .map(([message]) => String(message))
+    .filter((m) => m.includes('paths.origin'))
+  expect(origin).toHaveLength(1)
 })
