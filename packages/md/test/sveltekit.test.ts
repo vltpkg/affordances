@@ -52,11 +52,16 @@ test("md()'s plugin: static/'s files and md's options, for the server's copy tha
 // md's handle over a kit app: on-demand pages, a gated one, an excluded one, a prerendered one; event.fetch is kit's
 // in-process render, which records what it was asked
 const site = 'https://shop.test'
-const kit = async ({ building = false } = {}) => {
+// dev, unless a test says otherwise: there a request's url is vite's own, which md links on
+const kit = async ({
+  building = false,
+  dev = true,
+  pathsOrigin,
+}: { building?: boolean; dev?: boolean; pathsOrigin?: string } = {}) => {
   vi.resetModules()
   const { setKit } = await import('./sveltekit-modules.ts')
   setKit({
-    build: { exclude: ['/admin'] },
+    build: { exclude: ['/admin'], ...(pathsOrigin && { pathsOrigin }) },
     routes: [
       { id: '/', page: true, endpoint: false },
       { id: '/cart', page: true, endpoint: false },
@@ -72,6 +77,7 @@ const kit = async ({ building = false } = {}) => {
       { path: 'pages/about.md' },
     ],
     building,
+    dev,
   })
   const fetched: { url: string; headers: Headers }[] = []
   // kit's event.fetch takes a path, resolved on the page's own origin, as well as a url
@@ -210,4 +216,53 @@ test("while kit prerenders at its own placeholder origin, md's files link relati
   // kit 3 reads its options from sveltekit() in vite.config; it has no svelte.config
   expect(origin[0]).toContain("vite.config's sveltekit()")
   expect(origin[0]).not.toContain('svelte.config')
+})
+
+// a production server's request, sent with a Host of an attacker's: adapter-node without ORIGIN builds the url from it
+const poisoned = (at: string) => {
+  const request = new Request(`http://evil.example${at}`, { headers: { host: 'evil.example' } })
+  return { request, url: new URL(request.url) }
+}
+test("on demand in production, md's links name a configured origin, or ORIGIN's url, and never a poisoned Host", async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  // nothing configured: links relative to the site, and the server says to set one
+  {
+    const { mdHandle, createLlmsTxtHandler, event } = await kit({ dev: false })
+    const at = (where: string) => ({ ...poisoned(where), fetch: event(where).fetch })
+    const twin = await mdHandle()({ event: at('/cart.md'), resolve: resolveHtml })
+    const text = await twin.text()
+    expect(text).toContain('url: "/cart"')
+    expect(text).not.toContain('evil.example')
+    expect(twin.headers.get('link') ?? '').not.toContain('evil.example')
+    const txt = await (await createLlmsTxtHandler()(at('/llms.txt'))).text()
+    expect(txt).toContain('[/cart](/cart.md)')
+    expect(txt).not.toContain('evil.example')
+    expect(warn.mock.calls.some(([m]) => String(m).includes('set ORIGIN (adapter-node)'))).toBe(
+      true,
+    )
+  }
+  // AFFORDANCES_ORIGIN, then paths.origin, name the site
+  for (const [env, pathsOrigin, own] of [
+    ['https://public.example', 'https://shop.example', 'https://public.example'],
+    [undefined, 'https://shop.example/base', 'https://shop.example'],
+  ] as const) {
+    if (env) vi.stubEnv('AFFORDANCES_ORIGIN', env)
+    const { mdHandle, event } = await kit({ dev: false, pathsOrigin })
+    const twin = await mdHandle()({
+      event: { ...poisoned('/cart.md'), fetch: event('/cart.md').fetch },
+      resolve: resolveHtml,
+    })
+    const text = await twin.text()
+    expect(text).toContain(`url: "${own}/cart"`)
+    expect(text).not.toContain('evil.example')
+    vi.unstubAllEnvs()
+  }
+  // adapter-node's ORIGIN: the request's url is the site's, not the Host's
+  {
+    vi.stubEnv('ORIGIN', 'https://shop.test')
+    const { mdHandle, event } = await kit({ dev: false })
+    const twin = await mdHandle()({ event: event('/cart.md'), resolve: resolveHtml })
+    expect(await twin.text()).toContain('url: "https://shop.test/cart"')
+    vi.unstubAllEnvs()
+  }
 })

@@ -19,7 +19,7 @@ export type MdOptions = {
 }
 
 // the slice of vite's plugin api md() uses, so the package needs no vite of its own to type it
-type Config = { root: string }
+type Config = { root: string; define?: Record<string, unknown> }
 export type MdPlugin = {
   name: string
   config: () => { ssr: { noExternal: string[] } }
@@ -29,6 +29,8 @@ export type MdPlugin = {
 }
 
 const RESOLVED = `\0${BUILD_MODULE}`
+// the define kit gives its own server code paths.origin through
+const KIT_PATHS_ORIGIN = '__SVELTEKIT_PATHS_ORIGIN__'
 
 // vite.config.ts: plugins: [sveltekit({ … }), md()]
 export const md = ({
@@ -46,13 +48,22 @@ export const md = ({
     name: '@affordances/md',
     // md's handle imports kit's $app modules and this one, so the server's copy goes through vite
     config: () => ({ ssr: { noExternal: ['@affordances/md'] } }),
-    configResolved: ({ root }) => {
+    configResolved: ({ root, define }) => {
+      // kit's paths.origin, as kit gives it to its own server code (its csrf check reads the same value)
+      let pathsOrigin: string | undefined
+      try {
+        const value = JSON.parse(String(define?.[KIT_PATHS_ORIGIN] ?? 'null')) as unknown
+        pathsOrigin = typeof value === 'string' ? new URL(value).origin : undefined
+      } catch {
+        pathsOrigin = undefined
+      }
       const build: Build = {
         public: scanPublic(root, assets),
         literal: literalMd,
         aliases: Object.entries(aliases),
         exclude,
         link,
+        ...(pathsOrigin && { pathsOrigin }),
       }
       source = `export const build = ${JSON.stringify(build)}`
     },

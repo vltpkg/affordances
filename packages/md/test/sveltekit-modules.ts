@@ -6,12 +6,14 @@ export const build: Build = { public: [], literal: [], aliases: [], exclude: [],
 export const routes: { id: string; page: boolean; endpoint: boolean }[] = []
 export const prerendered: { path: string }[] = []
 export let building = false
+export let dev = false
 
 export const setKit = (given: {
   build?: Partial<Build>
   routes?: typeof routes
   prerendered?: typeof prerendered
   building?: boolean
+  dev?: boolean
 }) => {
   Object.assign(build, {
     public: [],
@@ -24,4 +26,5 @@ export const setKit = (given: {
   routes.splice(0, routes.length, ...(given.routes ?? []))
   prerendered.splice(0, prerendered.length, ...(given.prerendered ?? []))
   building = given.building ?? false
+  dev = given.dev ?? false
 }

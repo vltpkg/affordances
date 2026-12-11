@@ -7,6 +7,8 @@ export type Build = {
   exclude: string[]
   // the Link header and <link rel="alternate"> on each page with a twin
   link: boolean
+  // kit's paths.origin, where the app set one: the origin md's links name, after AFFORDANCES_ORIGIN
+  pathsOrigin?: string
 }
 
 export const BUILD_MODULE = 'virtual:affordances-md/sveltekit'

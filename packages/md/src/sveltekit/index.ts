@@ -4,7 +4,7 @@
 // a page renders in process through event.fetch, which runs the whole handle sequence again, so a gate in a handle,
 // a load's redirect() or error() holds for its markdown too. a prerendered page's twin is written at build: kit's
 // crawler follows the <link> to it, and this handle answers
-import { building } from '$app/env'
+import { building, dev } from '$app/env'
 import { prerendered, routes as kitRoutes } from '$app/manifest'
 import { build } from 'virtual:affordances-md/sveltekit'
 import {
@@ -94,16 +94,29 @@ const relative = (text: string, origin: string) =>
       new RegExp(`^# ${new URL(origin).host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'),
       '# This site',
     )
-let warned = false
-const served = async (request: Request, answer: (request: Request) => Promise<Response>) => {
+// the site's own origin, where the app configured one: AFFORDANCES_ORIGIN (as the server runs), then kit's paths.origin
+const configured = () => {
+  const env = process.env.AFFORDANCES_ORIGIN
+  return env ? new URL(env).origin : build.pathsOrigin
+}
+// a host that only routes the site's own names to the app, so its request url is the site's: cloudflare's workers
+const hostRouted = () =>
+  (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ===
+  'Cloudflare-Workers'
+
+const warned = new Set<string>()
+const warn = (message: string) => {
+  if (warned.has(message)) return
+  warned.add(message)
+  console.warn(message)
+}
+// md's answer, with its links relative to the site: md answers at a reserved origin and takes it out, its canonical
+// Link and llms.txt's host heading too
+const relativeAnswer = async (
+  request: Request,
+  answer: (request: Request) => Promise<Response>,
+) => {
   const url = new URL(request.url)
-  if (!building || url.origin !== KIT_ORIGIN) return answer(request)
-  if (!warned) {
-    warned = true
-    console.warn(
-      "[@affordances/md] prerendered markdown links relative to the site, since it has no url: set paths.origin in vite.config's sveltekit() (sveltekit({ paths: { origin: 'https://shop.example' } })) to name it.",
-    )
-  }
   const response = await answer(new Request(new URL(url.pathname + url.search, NO_ORIGIN), request))
   if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response
   const headers = new Headers(response.headers)
@@ -113,6 +126,28 @@ const served = async (request: Request, answer: (request: Request) => Promise<Re
   if (canonical) headers.set('link', canonical.split(`${NO_ORIGIN}/`).join('/'))
   const text = relative(await response.text(), NO_ORIGIN)
   return new Response(text, { status: response.status, statusText: response.statusText, headers })
+}
+// md's answer for a request, with its links on an origin that names the site, never one a request's Host decided:
+// - while kit prerenders: paths.origin, which kit gives the request, else relative (kit's placeholder names no site);
+// - on demand: the configured origin (AFFORDANCES_ORIGIN, then paths.origin); else the request's url where something
+//   but the Host made it: adapter-node's ORIGIN, a host-routed platform (workers), or vite dev; else relative, and the
+//   server says to set one
+const served = async (request: Request, answer: (request: Request) => Promise<Response>) => {
+  const url = new URL(request.url)
+  if (building) {
+    if (url.origin !== KIT_ORIGIN) return answer(request)
+    warn(
+      "[@affordances/md] prerendered markdown links relative to the site, since it has no url: set paths.origin in vite.config's sveltekit() (sveltekit({ paths: { origin: 'https://shop.example' } })) to name it.",
+    )
+    return relativeAnswer(request, answer)
+  }
+  const own = configured()
+  if (own) return answer(new Request(new URL(url.pathname + url.search, own), request))
+  if (dev || process.env.ORIGIN || hostRouted()) return answer(request)
+  warn(
+    "[@affordances/md] markdown links relative to the site, since its url is only the Host each request names: set ORIGIN (adapter-node), AFFORDANCES_ORIGIN, or paths.origin in vite.config's sveltekit() to name it.",
+  )
+  return relativeAnswer(request, answer)
 }
 
 // the <link> a page's head gets: a prerendered page's is what kit's crawler follows to write its twin
