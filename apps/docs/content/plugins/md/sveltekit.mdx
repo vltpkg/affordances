@@ -74,7 +74,7 @@ export const GET = createLlmsFullHandler()
 They take the options in [llms.txt](/docs/plugins/md/llms), and render each page in process. Choose how they run by which kind of page your site has more of:
 
 - **On demand (the default):** every page SvelteKit renders on demand comes with its text. A prerendered page is linked without its text.
-- **Prerendered** (`export const prerender = true`): every prerendered page comes with its text, and pages rendered on demand are linked without theirs. Set `prerender.origin` so their links name your site, not SvelteKit's placeholder origin.
+- **Prerendered** (`export const prerender = true`): every prerendered page comes with its text, and pages rendered on demand are linked without theirs. Set `paths.origin` (SvelteKit 3; it replaced `prerender.origin`) so their links name your site, not SvelteKit's placeholder origin.
 
 ## Options
 

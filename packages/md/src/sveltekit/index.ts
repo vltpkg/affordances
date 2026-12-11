@@ -79,7 +79,7 @@ const adapter = (event: Event, options: MdHandlerOptions = {}): MdAdapter => ({
   render: renderVia(event, options),
 })
 
-// while kit prerenders, a request's origin is kit's prerender.origin, http://sveltekit-prerender unless the app set
+// while kit prerenders, a request's origin is kit's paths.origin, http://sveltekit-prerender unless the app set
 // one: a name of kit's, which no site has. a file written then links relative to the site instead, so md answers it at
 // a reserved origin and takes that out
 const KIT_ORIGIN = 'http://sveltekit-prerender'
@@ -145,7 +145,7 @@ export const mdHandle =
 
 // a +server.ts's GET: export const GET = createLlmsTxtHandler({ … }). on demand, each page kit renders on demand comes
 // with its text, and a prerendered one is linked without it (after the build it's a file kit serves over the network).
-// prerendered (export const prerender = true, with kit's prerender.origin set for its links), it's the other way round
+// prerendered (export const prerender = true, with kit's paths.origin set for its links), it's the other way round
 export const createLlmsTxtHandler =
   (options: LlmsTxtOptions = {}) =>
   (event: Event) =>
