@@ -63,6 +63,20 @@ export default createLlmsFullHandler()
 
 They take the options in [llms.txt](/docs/plugins/md/llms). Every page renders in process with its text, prerendered ones too, and none with the caller's cookies, so llms-full.txt is your public site.
 
+## The origin links name
+
+A twin's `url` and canonical `Link`, and every link in llms.txt and llms-full.txt, name one origin. md never takes it from a request's `Host` header: on the Node server, Nitro builds the request's URL from that header, and anyone can send one.
+
+1. md's `site` option.
+2. `AFFORDANCES_ORIGIN`, read as the server runs.
+3. `runtimeConfig.public.siteUrl` (`NUXT_PUBLIC_SITE_URL`), the community site-config convention, not a Nuxt core setting. `@affordances/nuxt` reads the same key for its own origin, so links and the graph agree.
+4. The request's URL, where something besides its `Host` made it: under `nuxt dev`, which refuses a `Host` that isn't the server's own, and on Cloudflare Workers.
+5. Otherwise none: links are relative to the site (`/cart.md`), and the server says once to set an origin.
+
+The pages themselves still render in process.
+
+**On Cloudflare Workers,** the platform builds the request's URL from the hostname it came in on, and Cloudflare only routes your own hostnames to your worker, so md trusts it. Links name the hostname the request came in on. With a custom domain and `workers.dev` both on, a `workers.dev` request links to `workers.dev`. Set a site, or turn `workers.dev` off, if you want one name.
+
 ## Options
 
 The module takes the options `md()` takes on Next.js:

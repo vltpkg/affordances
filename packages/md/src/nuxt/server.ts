@@ -5,6 +5,7 @@
 // token or self-fetch. localFetch forwards nothing of the caller's on its own: the credentials a twin's page gets are
 // the ones md's handler passes, and llms-full.txt renders the public site
 import { build } from '#affordances-md/nuxt'
+import { useRuntimeConfig } from 'nitropack/runtime'
 import {
   createLlmsFullHandler as serverLlmsFullHandler,
   createLlmsTxtHandler as serverLlmsTxtHandler,
@@ -47,20 +48,44 @@ export type H3Event = {
   web?: { request?: Request }
   node?: { req?: { socket?: { encrypted?: boolean } } }
 }
-// the event's request, as h3's toWebRequest makes it: its own when nitro made the event from one (workerd), else from
-// its path and headers. the method and headers are all md reads: it answers GET and HEAD, which have no body. a
-// request nitro makes to prerender a page is for the site's url, when the module was given it; without one, for an
-// origin md takes out of the twin it writes (the prerender's is localhost, which names no site)
+// the site's own origin, where the app configured one: md's site, AFFORDANCES_ORIGIN (as the server runs), then
+// runtimeConfig.public.siteUrl (NUXT_PUBLIC_SITE_URL), the key @affordances/nuxt's origin reads too
+const configured = () => {
+  if (build.site) return new URL(build.site).origin
+  const env = process.env.AFFORDANCES_ORIGIN
+  if (env) return new URL(env).origin
+  const siteUrl = useRuntimeConfig().public?.siteUrl
+  return typeof siteUrl === 'string' && siteUrl ? new URL(siteUrl).origin : undefined
+}
+// a request url something besides its Host made: cloudflare's workers route only the site's own hostnames to it, and
+// nuxt dev's vite refuses a Host that isn't the server's own
+const hostRouted = () =>
+  (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ===
+  'Cloudflare-Workers'
+let warned = false
+// the event's request, as h3's toWebRequest makes it, on the origin md's links name. the method and headers are all md
+// reads: it answers GET and HEAD, which have no body. nitro builds a node request's url from its Host header, which md
+// never links from: the configured origin first; else the request's own url where the platform or nuxt dev made it;
+// else an origin md takes out of its answer, which then links relative to the site. a request nitro makes to prerender a
+// page is for md's site, else the same reserved origin (the prerender's is localhost, which names no site)
 export const requestOf = (event: H3Event) => {
-  if (event.headers.has('x-nitro-prerender'))
-    return new Request(new URL(event.path, build.site ?? NO_ORIGIN), {
-      method: event.method,
-      headers: event.headers,
-    })
-  if (event.web?.request) return event.web.request
-  const protocol = event.node?.req?.socket?.encrypted ? 'https' : 'http'
-  const url = new URL(event.path, `${protocol}://${event.headers.get('host') ?? 'localhost'}`)
-  return new Request(url, { method: event.method, headers: event.headers })
+  const at = (origin: string) =>
+    new Request(new URL(event.path, origin), { method: event.method, headers: event.headers })
+  if (event.headers.has('x-nitro-prerender')) return at(build.site ?? NO_ORIGIN)
+  const own = configured()
+  if (own) return at(own)
+  if (event.web?.request && hostRouted()) return event.web.request
+  if (import.meta.dev ?? process.env.NODE_ENV === 'development') {
+    const protocol = event.node?.req?.socket?.encrypted ? 'https' : 'http'
+    return at(`${protocol}://${event.headers.get('host') ?? 'localhost'}`)
+  }
+  if (!warned) {
+    warned = true
+    console.warn(
+      "[@affordances/md] markdown links relative to the site, since its url is only the Host each request names: give md's module the site's url ({ site: 'https://shop.example' }), or set AFFORDANCES_ORIGIN or NUXT_PUBLIC_SITE_URL.",
+    )
+  }
+  return at(NO_ORIGIN)
 }
 
 // h3 runs a function as an event handler when it's marked as one, as its defineEventHandler marks it
@@ -102,20 +127,27 @@ const relative = (text: string, origin: string) =>
     )
 export const mdMiddleware = (options: MdHandlerOptions = {}) =>
   asHandler(async (event: H3Event) => {
+    // asked without the Host-built origin: whether it's md's at all doesn't depend on it
+    const asked = new Request(new URL(event.path, 'http://path'), {
+      method: event.method,
+      headers: event.headers,
+    })
+    if (negotiate(routes(), asked, nuxtReader.passthrough) === undefined) return undefined
     const request = requestOf(event)
-    if (negotiate(routes(), request, nuxtReader.passthrough) === undefined) return undefined
     handler ??= createMdHandler({ ...options, routes, reader: nuxtReader, render })
-    const answer = await handler(request)
-    if (!request.url.startsWith(NO_ORIGIN)) return answer
-    // a twin nitro prerenders for a site with no url: its links relative to the site, never the build's localhost
-    const headers = new Headers(answer.headers)
-    headers.delete('content-length')
-    // its canonical Link too, the page's own url
-    const canonical = headers.get('link')
-    if (canonical) headers.set('link', canonical.split(`${NO_ORIGIN}/`).join('/'))
-    const text = relative(await answer.text(), NO_ORIGIN)
-    return new Response(text, { status: answer.status, statusText: answer.statusText, headers })
+    return relativeIf(request, await handler(request))
   })
+
+// an answer md made on its reserved origin (a site with no url): its links relative to the site, its canonical Link too
+const relativeIf = async (request: Request, answer: Response) => {
+  if (!request.url.startsWith(NO_ORIGIN)) return answer
+  const headers = new Headers(answer.headers)
+  headers.delete('content-length')
+  const canonical = headers.get('link')
+  if (canonical) headers.set('link', canonical.split(`${NO_ORIGIN}/`).join('/'))
+  const text = relative(await answer.text(), NO_ORIGIN)
+  return new Response(text, { status: answer.status, statusText: answer.statusText, headers })
+}
 
 // nuxt's render:response, as much of it as md reads and changes
 type Rendered = { body?: unknown; headers?: Record<string, string> }
@@ -142,18 +174,34 @@ export const withTwin = (rendered: Rendered, event: H3Event) => {
 // server/routes/llms.txt.ts: export default createLlmsTxtHandler({ … }). each page renders in process with its text;
 // a prerendered one too, as the static file nitro serves for it
 export const createLlmsTxtHandler = (options: LlmsTxtOptions = {}) =>
-  asHandler((event: H3Event) =>
-    serverLlmsTxtHandler({ ...options, routes, reader: nuxtReader, render, index: () => false })(
-      requestOf(event),
-    ),
-  )
+  asHandler(async (event: H3Event) => {
+    const request = requestOf(event)
+    return relativeIf(
+      request,
+      await serverLlmsTxtHandler({
+        ...options,
+        routes,
+        reader: nuxtReader,
+        render,
+        index: () => false,
+      })(request),
+    )
+  })
 // server/routes/llms-full.txt.ts: export default createLlmsFullHandler({ … })
 export const createLlmsFullHandler = (options: LlmsFullOptions = {}) =>
-  asHandler((event: H3Event) =>
-    serverLlmsFullHandler({ ...options, routes, reader: nuxtReader, render, index: () => false })(
-      requestOf(event),
-    ),
-  )
+  asHandler(async (event: H3Event) => {
+    const request = requestOf(event)
+    return relativeIf(
+      request,
+      await serverLlmsFullHandler({
+        ...options,
+        routes,
+        reader: nuxtReader,
+        render,
+        index: () => false,
+      })(request),
+    )
+  })
 
 export {
   type LlmsCache,

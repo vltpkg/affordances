@@ -15,6 +15,7 @@ const alias = {
     new URL('test/sveltekit-modules.ts', import.meta.url),
   ),
   '#affordances-md/nuxt': fileURLToPath(new URL('test/nuxt-build.ts', import.meta.url)),
+  'nitropack/runtime': fileURLToPath(new URL('test/nuxt-build.ts', import.meta.url)),
   '$app/manifest': fileURLToPath(new URL('test/sveltekit-modules.ts', import.meta.url)),
   '$app/env': fileURLToPath(new URL('test/sveltekit-modules.ts', import.meta.url)),
 }

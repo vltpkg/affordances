@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { appHandlers, appPages, nextRoutes } from '../src/nuxt/build.ts'
 import md from '../src/nuxt/index.ts'
 import {
@@ -12,7 +12,7 @@ import {
   useLocalFetch,
   withTwin,
 } from '../src/nuxt/server.ts'
-import { setBuild } from './nuxt-build.ts'
+import { runtimeConfig, setBuild } from './nuxt-build.ts'
 
 const page = (title: string, body: string) =>
   `<html><head><title>${title}</title></head><body><main>${body}</main></body></html>`
@@ -123,8 +123,16 @@ test("md's module: its middleware after the app's, md bundled, the build module,
 // nitro's localFetch over a nuxt app: the pages, a gated one, recording what it was asked
 const site = 'https://shop.test'
 const fetched: { path: string; headers: Headers }[] = []
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  runtimeConfig.public = {}
+})
 beforeEach(() => {
   fetched.length = 0
+  // a deployed site, whose links name its configured origin (md never links from a request's Host)
+  vi.stubEnv('AFFORDANCES_ORIGIN', 'https://shop.test')
   setBuild({
     pages: ['/', '/cart', '/secret', '/admin', '/pages/about'],
     handlers: ['/llms.txt', '/llms-full.txt', '/api/cart'],
@@ -241,9 +249,9 @@ test("a page nitro prerenders is read at the site's url, given one, so its twin'
   const text = await twin.text()
   expect(text).toContain('url: "https://shop.example/pages/about"')
   expect(text).toContain('[Cart](https://shop.example/cart.md)')
-  // a request that isn't nitro's prerender keeps its own host
+  // on demand too: md's site comes before AFFORDANCES_ORIGIN
   const live = await (await mdMiddleware()(event('/cart.md')))!.text()
-  expect(live).toContain('url: "https://shop.test/cart"')
+  expect(live).toContain('url: "https://shop.example/cart"')
 })
 
 test("llms-full.txt's links name the site the caller asked for, never the in-process fetch's localhost", async () => {
@@ -265,8 +273,60 @@ test('a twin nitro prerenders for a site with no url links relative to the site,
   expect(text).not.toMatch(
     /localhost|127\.0\.0\.1|sveltekit-prerender|no-origin\.invalid|https?:\/\//,
   )
-  // a request that isn't nitro's prerender keeps its own host
+  // a request that isn't nitro's prerender names the configured origin
   expect(await (await mdMiddleware()(event('/cart.md')))!.text()).toContain(
     'url: "https://shop.test/cart"',
+  )
+})
+
+test("on demand, md's links name md's site, AFFORDANCES_ORIGIN, then siteUrl, and never a poisoned Host", async () => {
+  vi.unstubAllEnvs()
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const poisoned = (url: string) => event(url, { host: 'evil.example' })
+  // nothing configured: links relative to the site, said once
+  const twin = (await mdMiddleware()(poisoned('/cart.md')))!
+  const text = await twin.text()
+  expect(text).toContain('url: "/cart"')
+  expect(twin.headers.get('link')).toBe('</cart>; rel="canonical"')
+  const txt = await (await createLlmsTxtHandler()(poisoned('/llms.txt'))).text()
+  const full = await (await createLlmsFullHandler()(poisoned('/llms-full.txt'))).text()
+  for (const answer of [text, txt, full]) {
+    expect(answer).not.toContain('evil.example')
+    expect(answer).not.toContain('no-origin.invalid')
+  }
+  expect(txt).toContain('](/cart.md)')
+  expect(warn.mock.calls.filter(([m]) => String(m).includes('NUXT_PUBLIC_SITE_URL'))).toHaveLength(
+    1,
+  )
+  // runtimeConfig.public.siteUrl, after AFFORDANCES_ORIGIN, after md's site
+  runtimeConfig.public = { siteUrl: 'https://config.example/x' }
+  expect(await (await mdMiddleware()(poisoned('/cart.md')))!.text()).toContain(
+    'url: "https://config.example/cart"',
+  )
+  vi.stubEnv('AFFORDANCES_ORIGIN', 'https://env.example')
+  expect(await (await mdMiddleware()(poisoned('/cart.md')))!.text()).toContain(
+    'url: "https://env.example/cart"',
+  )
+  setBuild({ pages: ['/', '/cart'], site: 'https://site.example' })
+  expect(await (await mdMiddleware()(poisoned('/cart.md')))!.text()).toContain(
+    'url: "https://site.example/cart"',
+  )
+  // nuxt dev, where vite refuses a Host that isn't the server's own, links on the request's own url
+  vi.unstubAllEnvs()
+  runtimeConfig.public = {}
+  setBuild({ pages: ['/', '/cart'] })
+  vi.stubEnv('NODE_ENV', 'development')
+  expect(await (await mdMiddleware()(event('/cart.md')))!.text()).toContain(
+    'url: "https://shop.test/cart"',
+  )
+  vi.unstubAllEnvs()
+  // workers, where the platform's url is the site's
+  vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' })
+  const web = {
+    ...event('/cart.md'),
+    web: { request: new Request('https://shop.workers.test/cart.md') },
+  }
+  expect(await (await mdMiddleware()(web))!.text()).toContain(
+    'url: "https://shop.workers.test/cart"',
   )
 })

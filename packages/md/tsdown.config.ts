@@ -38,6 +38,7 @@ export default defineConfig({
     'astro/fetch',
     'virtual:affordances-md/sveltekit',
     '#affordances-md/nuxt',
+    'nitropack/runtime',
     '$app/manifest',
     '$app/env',
   ],

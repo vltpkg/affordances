@@ -11,6 +11,10 @@ export const build: Build = {
   link: true,
 }
 
+// nitro's runtime config (nitropack/runtime in the tests), as much of it as md reads
+export const runtimeConfig: { public: { siteUrl?: string } } = { public: {} }
+export const useRuntimeConfig = () => runtimeConfig
+
 export const setBuild = (given: Partial<Build>) => {
   Object.assign(build, {
     pages: [],
