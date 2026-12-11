@@ -1,28 +1,24 @@
 // oxlint-disable nextjs/no-html-link-for-pages -- no next here: astro pages are documents, so links are plain anchors
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { affordance } from '@affordances/client'
 import { SubmitButton } from '@/components/submit-button'
 import { Totals } from '@/components/totals'
-import { getCart, placeOrder, type CartPage } from '@/lib/shell-api'
+import type { CartState } from '@/lib/cart'
+import { call } from '@/lib/client'
+import { usePageState } from '@/lib/use-affordances'
 
-// the order summary is the person's cart, so it loads in the browser; children are the page's
+// the order summary: the person's cart, rendered on the server, then from the page's graph. children are the page's
 // static delivery and returns notes, shown beside it once there's something to check out
-export const Checkout = ({ children }: { children?: React.ReactNode }) => {
-  const [cart, setCart] = useState<CartPage['cart'] | null>(null)
+export const Checkout = ({
+  initial,
+  children,
+}: {
+  initial: CartState
+  children?: React.ReactNode
+}) => {
+  const { cart } = usePageState(initial)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    getCart().then(
-      (page) => setCart(page.cart),
-      (e) => setError(String(e)),
-    )
-  }, [])
-
-  if (!cart)
-    return (
-      <p className="mt-2 text-muted-foreground" aria-busy="true">
-        {error ?? 'Loading your order…'}
-      </p>
-    )
   if (!cart.count)
     return (
       <p className="mt-2 text-muted-foreground">
@@ -59,18 +55,13 @@ export const Checkout = ({ children }: { children?: React.ReactNode }) => {
         <div className="mt-4">
           <Totals count={cart.count} total={cart.subtotal} />
         </div>
-        {/* seam (P2-graph): <Affordance name="placeOrder"> wraps this form; the provider's confirm dialog asks agents first */}
+        {/* a person's own button runs placeOrder in UI mode, with no confirm; the client follows its redirect to
+            the orders. an agent's placeOrder asks the person first, in the layout's dialog */}
         <form
+          {...affordance('placeOrder')}
           action={async () => {
-            setError(null)
-            try {
-              await placeOrder()
-            } catch (e) {
-              setError(e instanceof Error ? e.message : String(e))
-              return
-            }
-            // apps/example's placeOrder redirects to the orders
-            location.assign('/account/orders')
+            const delta = await call('placeOrder', {})
+            setError(delta.ok ? null : (delta.error?.message ?? 'That didn’t work.'))
           }}
           className="mt-8"
         >

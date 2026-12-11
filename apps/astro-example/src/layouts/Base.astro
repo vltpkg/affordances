@@ -1,11 +1,11 @@
 ---
+import { cartCount } from '@affordances/example-store/store'
 import SiteFooter from '@/components/SiteFooter.astro'
 import SiteHeader from '@/components/SiteHeader.astro'
+import { ConfirmDialog } from '@/islands/confirm-dialog'
 import { loadCategories } from '@/lib/content'
+import { getSessionId } from '@/lib/session'
 import '@/styles/app.css'
-
-// seam (P2-md): apps/example also serves /llms.txt and /llms-full.txt, and md for each page; none of it is built here
-// seam (P2-graph): apps/example's /api/affordances/graph and md routes, and the graph read on each page's url, go here
 
 interface Props {
   title?: string
@@ -14,8 +14,10 @@ interface Props {
 
 const { title, description = 'Studio goods in small runs. A demo store that agents can operate.' } =
   Astro.props
-// read at build, like the rest of the page; the categories are storefront copy
+// the categories are storefront copy
 const categories = loadCategories()
+// the header's count, from the person's cookie. a prerendered page has no visitor, so its header has none
+const count = Astro.isPrerendered ? null : cartCount(getSessionId(Astro.cookies))
 ---
 
 <html lang="en" class="h-full antialiased">
@@ -34,13 +36,20 @@ const categories = loadCategories()
     </script>
   </head>
   <body class="text-body flex min-h-full flex-col">
-    {/* seam (P2-graph): <Affordances> (AffordancesProvider and its placeOrder confirm dialog) wraps everything here */}
-    <SiteHeader categories={categories} />
+    <SiteHeader categories={categories} count={count} />
     <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">
       {/* seam (P2-graph): <AgentFrame> wraps the page, swapping it for its graph in Agent view */}
       <slot />
     </main>
     <SiteFooter categories={categories} />
-    {/* seam (P2-graph): <AffordancesDevtools /> renders here in development */}
+    <ConfirmDialog client:load />
+    {/* the page's client: its graph, and its actions as WebMCP tools. islands share it (src/lib/client.ts) */}
+    <script>
+      import { getClient } from '@/lib/client'
+      getClient().connect()
+      // the devtools overlay (⌥A), in development only: the production build drops it
+      if (import.meta.env.DEV)
+        void import('@affordances/client/dev').then(({ mountDevtools }) => mountDevtools(getClient()))
+    </script>
   </body>
 </html>

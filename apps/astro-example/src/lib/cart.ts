@@ -1,6 +1,6 @@
 import { findVariant, formatPrice, getCart } from '@affordances/example-store/store'
 
-// seam (P2-graph): the cart's and checkout's defineState return this
+// the cart's and checkout's defineState return this
 export const loadCart = (sid: string | null) => {
   const items = getCart(sid).map((item) => ({ item, ...findVariant(item.sku)! }))
   const subtotal = items.reduce((sum, { item, variant }) => sum + item.quantity * variant.price, 0)

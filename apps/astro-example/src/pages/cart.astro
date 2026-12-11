@@ -2,8 +2,19 @@
 // per-session, so rendered on demand: its markdown twin renders with the caller's cookie
 export const prerender = false
 
+import { listProducts } from '@affordances/example-store/store'
 import { Cart } from '@/islands/cart'
 import Base from '@/layouts/Base.astro'
+import { loadCart } from '@/lib/cart'
+import { card, listing } from '@/lib/listing'
+import { getSessionId } from '@/lib/session'
+
+const cart = loadCart(getSessionId(Astro.cookies))
+// what can still be bought; the island leaves out what's in the cart
+const upsell = listProducts()
+  .map(listing)
+  .filter((p) => p.inStock)
+  .map(card)
 ---
 
 <Base title="Cart">
@@ -16,7 +27,7 @@ import Base from '@/layouts/Base.astro'
       Continue shopping
     </a>
   </div>
-  <Cart client:load>
+  <Cart client:load initial={cart} upsell={upsell}>
     <ul class="mt-6 space-y-1.5 text-xs text-muted-foreground">
       <li>Free shipping on every order</li>
       <li>Free returns within 30 days</li>

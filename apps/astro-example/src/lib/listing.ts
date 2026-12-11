@@ -20,7 +20,7 @@ export const listing = (product: Product) => {
 
 export type Listing = ReturnType<typeof listing>
 
-// seam (P2-graph): the index's defineState returns this
+// the index's defineState returns this
 export const loadIndex = () => ({ products: listProducts().map(listing) })
 
 // a product card: the listing plus its stars, which come from the static reviews

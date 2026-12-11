@@ -44,9 +44,11 @@ export const apps: Record<string, App> = {
   astro: {
     dir: 'apps/astro-example',
     port: 4411,
-    features: ['md', 'members', 'graph'],
+    features: ['md', 'members', 'graph', 'ui', 'webmcp', 'ssr-search'],
     onDemand: ['/', '/cart', '/account/orders', '/products/heavyweight-tee'],
     prerendered: ['/pages/about'],
+    // astro.config's site: build-time output (the prerendered twins) may name it
+    configuredOrigin: 'http://localhost:3003',
   },
 }
 

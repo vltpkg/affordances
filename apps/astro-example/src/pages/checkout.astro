@@ -4,6 +4,10 @@ export const prerender = false
 
 import { Checkout } from '@/islands/checkout'
 import Base from '@/layouts/Base.astro'
+import { loadCheckout } from '@/lib/cart'
+import { getSessionId } from '@/lib/session'
+
+const checkout = loadCheckout(getSessionId(Astro.cookies))
 
 const reassurance = [
   ['Delivery', 'Free standard shipping. Dispatched within 2 business days, arriving in 3–5.'],
@@ -15,7 +19,7 @@ const reassurance = [
 
 <Base title="Checkout">
   <h1 class="text-2xl font-semibold tracking-tight">Checkout</h1>
-  <Checkout client:load>
+  <Checkout client:load initial={checkout}>
     <aside aria-label="Delivery and returns" class="self-start text-sm">
       <dl class="space-y-4">
         {

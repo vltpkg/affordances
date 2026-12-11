@@ -1,9 +1,11 @@
 // oxlint-disable nextjs/no-html-link-for-pages -- no next here: astro pages are documents, so links are plain anchors
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { affordance } from '@affordances/client'
 import { cn } from 'cn'
 import { Input } from '@affordances/ui/components/input'
 import { SubmitButton } from '@/components/submit-button'
-import { addToCart, getProduct } from '@/lib/shell-api'
+import { call } from '@/lib/client'
+import { usePageState } from '@/lib/use-affordances'
 import { remaining, type ProductVariant } from '@/lib/variant'
 
 type Product = {
@@ -26,30 +28,15 @@ const availability = ({ name, option, variants }: Product) => {
   return notes.length ? notes.join(' ') : 'In stock.'
 }
 
-// the purchase box: stock and the person's cart are live, so it renders the build's stock first,
-// then loads both from the server. props are the variants only; the store stays on the server
+// the purchase box: the variants' stock and what's in the person's cart, rendered on the server, then from the
+// page's graph, which the client refetches after adding
 export const Purchase = (props: Product) => {
-  const [variants, setVariants] = useState(props.variants)
+  const { product: live } = usePageState({ product: props })
+  const variants = live.variants
   const [error, setError] = useState<string | null>(null)
   // the form resets after adding, so a new key keeps the variant that was just added selected
   const [version, setVersion] = useState(0)
   const product = { ...props, variants }
-
-  const reload = (slug: string) =>
-    getProduct(slug).then((state) => {
-      setVariants(state.product.variants)
-      setVersion((v) => v + 1)
-    })
-  useEffect(() => {
-    // the build's stock stays on screen if this fails
-    getProduct(props.slug).then(
-      (state) => {
-        setVariants(state.product.variants)
-        setVersion((v) => v + 1)
-      },
-      () => {},
-    )
-  }, [props.slug])
 
   const available = variants.filter((v) => remaining(v) > 0)
   const open = available.find((v) => v.inCart) ?? available[0]
@@ -57,17 +44,15 @@ export const Purchase = (props: Product) => {
   const pricesDiffer = new Set(variants.map((v) => v.price)).size > 1
 
   return (
-    // seam (P2-graph): <Affordance name="addToCart" input={{ sku }} for a single variant> wraps this form
     <form
       key={version}
+      // a single variant's form names its sku; with options, the person picks one
+      {...affordance('addToCart', variants.length === 1 ? { sku: variants[0]!.sku } : undefined)}
       action={async (formData) => {
-        setError(null)
-        try {
-          await addToCart(formData)
-        } catch (e) {
-          setError(e instanceof Error ? e.message : String(e))
-        }
-        await reload(props.slug)
+        // the action's schema coerces the quantity
+        const delta = await call('addToCart', Object.fromEntries(formData))
+        setError(delta.ok ? null : (delta.error?.message ?? 'That didn’t work.'))
+        setVersion((v) => v + 1)
       }}
       className="mt-8"
     >

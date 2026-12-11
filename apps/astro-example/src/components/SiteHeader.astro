@@ -7,9 +7,11 @@ import { SearchForm } from './search-form'
 
 interface Props {
   categories: Category[]
+  // the person's cart count, or null on a prerendered page
+  count: number | null
 }
 
-const { categories } = Astro.props
+const { categories, count } = Astro.props
 const focus = 'outline-none focus-visible:ring-2 focus-visible:ring-ring/30'
 const icon = `inline-flex h-8 items-center gap-1 rounded-md px-2 text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground ${focus}`
 ---
@@ -41,7 +43,7 @@ const icon = `inline-flex h-8 items-center gap-1 rounded-md px-2 text-muted-fore
         <ShoppingBagIcon aria-hidden className="size-4" />
         <span class="sr-only">Cart</span>
         <span class="min-w-[1ch] font-mono text-sm text-foreground tabular-nums">
-          <CartCount client:load />
+          <CartCount client:load count={count} />
         </span>
       </a>
     </div>

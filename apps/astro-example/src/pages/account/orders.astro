@@ -2,11 +2,19 @@
 // per-session, so rendered on demand: its markdown twin renders with the caller's cookie
 export const prerender = false
 
-import { Orders } from '@/islands/orders'
+import { Orders } from '@/components/orders'
 import Base from '@/layouts/Base.astro'
+import { loadOrders } from '@/lib/orders'
+import { getSessionId } from '@/lib/session'
+
+const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+const orders = loadOrders(getSessionId(Astro.cookies)).orders.map((order) => ({
+  ...order,
+  placed: date.format(new Date(order.placedAt)),
+}))
 ---
 
 <Base title="Orders">
   <h1 class="text-2xl font-semibold tracking-tight">Orders</h1>
-  <Orders client:load />
+  <Orders orders={orders} />
 </Base>

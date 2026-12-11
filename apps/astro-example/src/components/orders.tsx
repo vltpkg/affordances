@@ -1,24 +1,11 @@
 // oxlint-disable nextjs/no-html-link-for-pages -- no next here: astro pages are documents, so links are plain anchors
-import { useEffect, useState } from 'react'
-import { getOrders, type Order } from '@/lib/shell-api'
+import type { loadOrders } from '@/lib/orders'
 
-// the orders are the person's, so they load in the browser
-export const Orders = () => {
-  const [orders, setOrders] = useState<Order[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    getOrders().then(
-      (page) => setOrders(page.orders),
-      (e) => setError(String(e)),
-    )
-  }, [])
+type Order = ReturnType<typeof loadOrders>['orders'][number] & { placed: string }
 
-  if (!orders)
-    return (
-      <p className="mt-2 text-muted-foreground" aria-busy="true">
-        {error ?? 'Loading your orders…'}
-      </p>
-    )
+// the person's orders, rendered on the server with no JS: nothing on this page changes them. `placed` is the time,
+// formatted on the server as apps/example's server component does
+export const Orders = ({ orders }: { orders: Order[] }) => {
   if (!orders.length)
     return (
       <p className="mt-2 text-muted-foreground">

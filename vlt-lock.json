@@ -1331,6 +1331,7 @@
     "workspace~apps+astro-example react": "prod ^19.3.1 ~npm~react@19.3.1",
     "workspace~apps+astro-example zod": "prod ^4.6.7 ~npm~zod@4.6.7",
     "workspace~apps+astro-example @affordances/astro": "prod workspace:* workspace~packages+astro",
+    "workspace~apps+astro-example @affordances/client": "prod workspace:* workspace~packages+client",
     "workspace~apps+astro-example @affordances/example-store": "prod workspace:* workspace~packages+example-store",
     "workspace~apps+astro-example @affordances/md": "prod workspace:* workspace~packages+md",
     "workspace~apps+astro-example @affordances/ui": "prod workspace:* workspace~packages+ui",
