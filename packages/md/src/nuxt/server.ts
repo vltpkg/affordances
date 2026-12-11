@@ -110,6 +110,9 @@ export const mdMiddleware = (options: MdHandlerOptions = {}) =>
     // a twin nitro prerenders for a site with no url: its links relative to the site, never the build's localhost
     const headers = new Headers(answer.headers)
     headers.delete('content-length')
+    // its canonical Link too, the page's own url
+    const canonical = headers.get('link')
+    if (canonical) headers.set('link', canonical.split(`${NO_ORIGIN}/`).join('/'))
     const text = relative(await answer.text(), NO_ORIGIN)
     return new Response(text, { status: answer.status, statusText: answer.statusText, headers })
   })

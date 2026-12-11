@@ -261,6 +261,7 @@ test('a twin nitro prerenders for a site with no url links relative to the site,
   const text = await twin.text()
   expect(text).toContain('url: "/pages/about"')
   expect(text).toContain('[Cart](/cart.md)')
+  expect(twin.headers.get('link')).toBe('</pages/about>; rel="canonical"')
   expect(text).not.toMatch(
     /localhost|127\.0\.0\.1|sveltekit-prerender|no-origin\.invalid|https?:\/\//,
   )
