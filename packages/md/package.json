@@ -30,7 +30,7 @@
       "types": "./dist/react-client.d.ts",
       "default": "./dist/react-client.js"
     },
-    "./astro": {
+    "./astro/components": {
       "types": "./src/astro/index.ts",
       "default": "./src/astro/index.ts"
     },
