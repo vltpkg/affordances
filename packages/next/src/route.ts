@@ -30,7 +30,13 @@ export type RouteHandlerOptions = Omit<
 // app/api/affordances/graph/[[...path]]/route.ts: export { GET, POST } from '@affordances/next/route', or
 // call this with options and export the handler as both
 export const createRouteHandler = (options: RouteHandlerOptions = {}) => {
-  const { manifest, ...rest } = options
+  // stripped at runtime too: an option passed past the type (plain js, a cast) never turns ui mode on here
+  const {
+    manifest,
+    ui: _ui,
+    origin: _origin,
+    ...rest
+  } = options as RouteHandlerOptions & Pick<HandlerOptions, 'ui' | 'origin'>
   let handler: Promise<(request: Request) => Promise<Response>> | undefined
   return async (request: Request) => {
     handler ??= (manifest ? Promise.resolve(manifest) : appManifest()).then((m) =>
