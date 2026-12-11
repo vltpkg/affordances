@@ -101,6 +101,9 @@ const served = async (request: Request, answer: (request: Request) => Promise<Re
   if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response
   const headers = new Headers(response.headers)
   headers.delete('content-length')
+  // its canonical Link too, the page's own url
+  const canonical = headers.get('link')
+  if (canonical) headers.set('link', canonical.split(`${NO_ORIGIN}/`).join('/'))
   const text = relative(await response.text(), NO_ORIGIN)
   return new Response(text, { status: response.status, statusText: response.statusText, headers })
 }

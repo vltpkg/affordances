@@ -192,6 +192,7 @@ test("while kit prerenders at its own placeholder origin, md's files link relati
   const text = await twin.text()
   expect(text).toContain('url: "/pages/about"')
   expect(text).toContain('[Cart](/cart.md)')
+  expect(twin.headers.get('link')).toBe('</pages/about>; rel="canonical"')
   expect(text).not.toMatch(
     /localhost|127\.0\.0\.1|sveltekit-prerender|no-origin\.invalid|https?:\/\//,
   )
