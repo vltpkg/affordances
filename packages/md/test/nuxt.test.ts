@@ -345,3 +345,10 @@ test('a twin asked at //host/x.md, or with Accept at //host/x, never names that 
     expect((await answer.text()) + (answer.headers.get('link') ?? '')).not.toContain('evil.example')
   }
 })
+
+test('a markdown request at //, /// or //?a is answered, never a thrown 500', async () => {
+  for (const at of ['//', '///', '//?a=1']) {
+    const answer = await mdMiddleware()(event(at, { accept: 'text/markdown' }))
+    expect([at, (answer?.status ?? 200) < 500]).toEqual([at, true])
+  }
+})
