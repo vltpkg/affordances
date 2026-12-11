@@ -3,6 +3,7 @@
   "pages": [
     "setup",
     "tanstack-start",
+    "astro",
     "markers",
     "conversion",
     "markdown-file",
