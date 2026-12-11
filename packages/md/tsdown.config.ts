@@ -17,8 +17,16 @@ export default defineConfig({
     server: 'src/server/index.ts',
     'tanstack-start': 'src/tanstack-start/index.ts',
     'tanstack-start-vite': 'src/tanstack-start/vite.ts',
+    astro: 'src/astro-integration/index.ts',
+    'astro-middleware': 'src/astro-integration/middleware.ts',
+    'astro-endpoint': 'src/astro-integration/endpoint.ts',
   },
   // the handler's routes import stays a package import, so the app's alias can replace it; tanstack-start's build
   // module is the app's, from md()'s vite plugin
-  external: ['@affordances/md/routes', 'virtual:affordances-md/tanstack-start'],
+  external: [
+    '@affordances/md/routes',
+    'virtual:affordances-md/tanstack-start',
+    'virtual:affordances-md/astro',
+    'astro/fetch',
+  ],
 })

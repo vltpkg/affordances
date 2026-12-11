@@ -1,13 +1,15 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
-// the routes the app's alias would give the handler, and the module md()'s vite plugin would give tanstack start's: a
-// module each that the tests fill in, without building dist first
+// the routes the app's alias would give the handler, the modules md()'s plugins would give tanstack start's and astro's,
+// and astro's in-process pipeline: a module each that the tests fill in, without building dist first
 const alias = {
   '@affordances/md/routes': fileURLToPath(new URL('test/markdown-routes.ts', import.meta.url)),
   'virtual:affordances-md/tanstack-start': fileURLToPath(
     new URL('test/tanstack-build.ts', import.meta.url),
   ),
+  'virtual:affordances-md/astro': fileURLToPath(new URL('test/astro-build.ts', import.meta.url)),
+  'astro/fetch': fileURLToPath(new URL('test/astro-fetch.ts', import.meta.url)),
 }
 
 export default defineConfig({

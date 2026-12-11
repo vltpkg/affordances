@@ -30,6 +30,18 @@
       "types": "./dist/react-client.d.ts",
       "default": "./dist/react-client.js"
     },
+    "./astro": {
+      "types": "./dist/astro.d.ts",
+      "default": "./dist/astro.js"
+    },
+    "./astro/middleware": {
+      "types": "./dist/astro-middleware.d.ts",
+      "default": "./dist/astro-middleware.js"
+    },
+    "./astro/endpoint": {
+      "types": "./dist/astro-endpoint.d.ts",
+      "default": "./dist/astro-endpoint.js"
+    },
     "./astro/components": {
       "types": "./src/astro/index.ts",
       "default": "./src/astro/index.ts"

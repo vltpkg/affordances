@@ -1,0 +1,61 @@
+// @affordances/md/astro/middleware: the middleware md()'s integration adds (order 'pre'), never imported by an app. on
+// an on-demand page it answers the page's markdown at the page's own url (/x.md, or /x asked for with Accept:
+// text/markdown) and gives the page's html its Link. the page renders in process, through astro's own pipeline, so
+// the app's middleware gates its markdown as it gates the page, with no token or self-fetch. a prerendered page never
+// reaches it in production: its twin is a file md() wrote at build
+import { astro, FetchState } from 'astro/fetch'
+import { build } from 'virtual:affordances-md/astro'
+import { createMdHandler, type OutputReader, plainReader } from '../server/handler.ts'
+import { linkFor, type MdRoutes, negotiate, pageRoute } from '../server/rules.ts'
+
+const routes: MdRoutes = {
+  pages: build.pages,
+  handlers: build.handlers,
+  public: build.public,
+  literal: build.literal,
+  aliases: build.aliases,
+  exclude: build.exclude,
+}
+const prerendered = new Set(build.prerendered)
+
+// astro's own requests (actions, server islands, its image endpoint and assets) are never a page
+const internal = /^\/_(?:actions|server-islands|image|astro)(?:\/|$)/
+export const astroReader: OutputReader = {
+  ...plainReader,
+  name: 'Astro',
+  passthrough: (request) => internal.test(new URL(request.url).pathname),
+}
+
+// a page through astro's whole pipeline, in process. under astro dev a prerendered page isn't in it (it 404s), so
+// there it's fetched from the dev server, which renders every page
+const render = async (url: URL, init: RequestInit) => {
+  const response = await astro(new FetchState(new Request(url, init)))
+  if (response.status !== 404 || process.env.NODE_ENV === 'production') return response
+  const route = pageRoute(routes, url.pathname, { strict: false })?.route
+  if (!route || !prerendered.has(route)) return response
+  void response.body?.cancel().catch(() => {})
+  return fetch(url, init)
+}
+
+const handler = createMdHandler({ routes: () => routes, reader: astroReader, render })
+
+type Context = { request: Request }
+type Next = () => Promise<Response>
+
+export const onRequest = async ({ request }: Context, next: Next) => {
+  if (negotiate(routes, request, astroReader.passthrough) !== undefined) return handler(request)
+  const response = await next()
+  if (!build.link || !/^text\/html/i.test(response.headers.get('content-type') ?? ''))
+    return response
+  const link = linkFor(routes, new URL(request.url))
+  if (!link) return response
+  // a response astro made can have immutable headers: the same body under headers of our own
+  const headers = new Headers(response.headers)
+  headers.append('link', link)
+  if (!/(^|,)\s*accept\s*(,|$)/i.test(headers.get('vary') ?? '')) headers.append('vary', 'Accept')
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
