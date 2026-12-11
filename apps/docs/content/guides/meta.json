@@ -5,6 +5,7 @@
     "tanstack-start",
     "astro",
     "sveltekit",
+    "nuxt",
     "react",
     "mcp",
     "lint",

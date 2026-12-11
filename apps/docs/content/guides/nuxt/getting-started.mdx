@@ -1,0 +1,93 @@
+---
+title: Getting started
+description: Add md to an existing Nuxt app, mark up a page for agents, and see what prerendered pages can and can't do.
+---
+
+You need a Nuxt 4 app on Nitro 2, on Node (the default `node-server` preset) or Cloudflare Workers (`cloudflare_module`). The steps below add md, which serves every page as Markdown. The page graph comes [later](#the-page-graph).
+
+## 1. Install
+
+<Install pkgs="@affordances/md" />
+
+## 2. Add the module
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+  modules: ['@affordances/md/nuxt'],
+})
+```
+
+The module adds a server middleware and a Nitro plugin, so there's nothing else to wire. Its options are on [md on Nuxt](/docs/plugins/md/nuxt#options).
+
+## 3. Add llms.txt and llms-full.txt
+
+```ts title="server/routes/llms.txt.ts"
+import { createLlmsTxtHandler } from '@affordances/md/nuxt/server'
+
+export default createLlmsTxtHandler({ summary: 'Studio goods in small runs.' })
+```
+
+```ts title="server/routes/llms-full.txt.ts"
+import { createLlmsFullHandler } from '@affordances/md/nuxt/server'
+
+export default createLlmsFullHandler()
+```
+
+## 4. Gate pages in server middleware
+
+md renders a twin in process, with Nitro's `localFetch`, so your whole server runs for it, with the caller's cookie and authorization. A gate in `server/middleware` runs first, for the page and its twin alike:
+
+```ts title="server/middleware/members.ts"
+export default defineEventHandler((event) => {
+  if (event.path.split('?')[0] === '/members' && getCookie(event, 'member') !== '1')
+    return sendRedirect(event, '/cart', 303)
+})
+```
+
+Without the cookie, `/members.md` is a redirect too, never the page's text.
+
+## 5. Mark up a page
+
+md finds a page's content on its own. [Markers](/docs/plugins/md/markers#vue) make it exact. On Nuxt, they're Vue components from `@affordances/md/vue`:
+
+```vue title="app/pages/products/[slug].vue"
+<script setup lang="ts">
+import { AgentText } from '@affordances/md/vue'
+</script>
+
+<template>
+  <AgentText :md="product.variants.map((v) => v.sku).join(', ')">
+    <span v-for="v in product.variants" :key="v.sku">{{ v.sku }}</span>
+  </AgentText>
+</template>
+```
+
+The Markdown says `TEE-S, TEE-M`, while people still see the swatches. Use the components rather than writing `<affordances-md>` in a template: without `isCustomElement`, Vue's production server render drops that element and its children.
+
+## 6. Check it
+
+Build and start the app, then ask for a page's twin:
+
+```bash
+curl localhost:3000/cart.md
+curl -H 'Accept: text/markdown' localhost:3000/cart
+```
+
+## Prerendered pages
+
+A page with a route rule like `'/pages/about': { prerender: true }` is a file Nitro serves before any middleware, so its twin is a file too, written at build:
+
+- **Its twin** is prerendered with the page, beside its HTML.
+- **Its `Link` header** comes from the page's own route rule, so it's there for a rule naming the page. A rule for a pattern (`/blog/**`) can't name each twin, and those pages have only the `<link>` in their head.
+- **No `Accept: text/markdown`:** the file is served before any code runs. Agents use the `.md` URL.
+- **The build's view of the page:** the page and its twin are rendered once, with no visitor. Anything in them that depends on who's asking is baked as the build saw it, such as a header's cart count. Render a page on demand if that matters.
+
+## The page graph
+
+**Coming.** The page graph will give each page's state and actions to agents at its URL, and register them as WebMCP tools in the browser through `@affordances/vue`, as [`@affordances/tanstack-start`](/docs/guides/tanstack-start) does with React. This section will show how to add it to the same app. Until then, md works on its own.
+
+## Next
+
+- [md on Nuxt](/docs/plugins/md/nuxt): on-demand pages, the llms files, and the options.
+- [Markers](/docs/plugins/md/markers#vue): all five, and the Vue components.
+- [Conversion](/docs/plugins/md/conversion): what md keeps and drops from a page.
