@@ -18,6 +18,9 @@ const routes: MdRoutes = {
 }
 const prerendered = new Set(build.prerendered)
 
+const NOT_FOUND =
+  '<!doctype html><html><head><title>Not found</title></head><body><main><h1>Not found</h1><p>No page is at this URL.</p></main></body></html>'
+
 // astro's own requests (actions, server islands, its image endpoint and assets) are never a page
 const internal = /^\/_(?:actions|server-islands|image|astro)(?:\/|$)/
 export const astroReader: OutputReader = {
@@ -30,12 +33,24 @@ export const astroReader: OutputReader = {
 // there it's fetched from the dev server, which renders every page
 const render = async (url: URL, init: RequestInit) => {
   const response = await astro(new FetchState(new Request(url, init)))
+  if (response.status !== 404) return response
   // import.meta.env.DEV is vite's, replaced at build: a production server has no fallback at all
-  if (response.status !== 404 || !import.meta.env.DEV) return response
-  const route = pageRoute(routes, url.pathname, { strict: false })?.route
-  if (!route || !prerendered.has(route)) return response
+  if (import.meta.env.DEV) {
+    const route = pageRoute(routes, url.pathname, { strict: false })?.route
+    if (route && prerendered.has(route)) {
+      void response.body?.cancel().catch(() => {})
+      return fetch(url, init)
+    }
+  }
+  // a page's empty 404 (return new Response(null, { status: 404 })) is astro's cue to serve the 404 page, which it does
+  // for a request from outside, not for this one: md gets the page's own nothing, and a twin would pass it on for
+  // astro to answer with the 404 page's html. a page of md's own stands in, so the twin is a markdown 404
+  if (/^text\/html/i.test(response.headers.get('content-type') ?? '')) return response
   void response.body?.cancel().catch(() => {})
-  return fetch(url, init)
+  return new Response(NOT_FOUND, {
+    status: 404,
+    headers: { 'content-type': 'text/html; charset=utf-8' },
+  })
 }
 
 const handler = createMdHandler({ routes: () => routes, reader: astroReader, render })

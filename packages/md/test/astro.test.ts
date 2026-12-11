@@ -311,3 +311,19 @@ test('in a production build there is no dev-server fallback: a prerendered page 
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
+
+test("a missing page's twin is a markdown 404, also when the page answers astro's empty 404", async () => {
+  const { onRequest } = await middleware()
+  const { setPipeline } = await import('./astro-fetch.ts')
+  // a dynamic page with no product: return new Response(null, { status: 404 }), astro's cue for its 404 page
+  setPipeline(async () => new Response(null, { status: 404 }))
+  for (const request of [
+    new Request(`${site}/cart.md`),
+    new Request(`${site}/cart`, { headers: { accept: 'text/markdown' } }),
+  ]) {
+    const missing = await onRequest({ request }, async () => html())
+    expect(missing.status).toBe(404)
+    expect(missing.headers.get('content-type')).toBe('text/markdown; charset=utf-8')
+    expect(await missing.text()).toContain('# Not found')
+  }
+})
