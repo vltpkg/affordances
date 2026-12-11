@@ -54,6 +54,11 @@
       "types": "./dist/sveltekit-vite.d.ts",
       "default": "./dist/sveltekit-vite.js"
     },
+    "./svelte": {
+      "types": "./dist/svelte/index.d.ts",
+      "svelte": "./dist/svelte/index.js",
+      "default": "./dist/svelte/index.js"
+    },
     "./astro/components": {
       "types": "./src/astro/index.ts",
       "default": "./src/astro/index.ts"
@@ -96,8 +101,8 @@
     }
   },
   "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc --noEmit && astro-check --tsconfig tsconfig.astro.json",
+    "build": "tsdown && svelte-package -i src/svelte -o dist/svelte --tsconfig tsconfig.svelte.json",
+    "typecheck": "tsc --noEmit && astro-check --tsconfig tsconfig.astro.json && svelte-check --tsconfig tsconfig.svelte.json --fail-on-warnings",
     "test": "vitest run && vitest run -c vitest.frameworks.config.ts"
   },
   "dependencies": {
@@ -116,6 +121,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@sveltejs/package": "^3.0.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/hast": "^3",
     "@types/mdast": "^4",
     "@types/react": "^19.3.0",
@@ -124,18 +131,24 @@
     "hast-util-from-html": "^2.0.3",
     "next": "^16.5.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9"
   },
   "peerDependencies": {
     "astro": ">=7",
     "next": ">=16",
-    "react": ">=19"
+    "react": ">=19",
+    "svelte": ">=5"
   },
   "peerDependenciesMeta": {
     "astro": {
       "optional": true
     },
     "next": {
+      "optional": true
+    },
+    "svelte": {
       "optional": true
     },
     "react": {

@@ -41,6 +41,8 @@ export const markerPages = (seed: number) => {
     '<affordances-md data-mode="text" style="display:contents" data-md="it&#39;s &lt;b&gt;" data-block>',
     `<affordances-md data-mode="text" style="display:contents" data-md="it's <b> &amp; &quot;q&quot;">`,
     '<affordances-md data-mode="text" data-md="a > b < c">',
+    // svelte's: ' and > raw, < escaped, data-block=""
+    `<affordances-md data-mode="text" style="display:contents" data-md="it's > &lt;b>" data-block="">`,
     () => `<affordances-md data-mode="slot" style="display:contents" data-name="${name()}">`,
     '<div role="tablist">',
     () => `<div role="tabpanel" data-affordances-md="show" aria-labelledby="${tab()}">`,

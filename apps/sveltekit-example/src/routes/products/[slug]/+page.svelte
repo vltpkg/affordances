@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ChevronRightIcon } from '@lucide/svelte'
+  import { AgentText } from '@affordances/md/svelte'
   import { enhance } from '$app/forms'
   import { cn } from 'cn'
   import Gallery from '#lib/components/Gallery.svelte'
@@ -168,12 +169,13 @@
         {/each}
         <div class="grid grid-cols-[7rem_1fr] gap-4 border-b py-2.5">
           <dt class="text-muted-foreground">SKU</dt>
-          <!-- the gap separates them on screen -->
-          <!-- seam (P3-md): the text marker with the SKUs joined by ', ' wraps these, so agents get a list -->
+          <!-- the gap separates them on screen; agents get a list -->
           <dd class="flex flex-wrap gap-x-3 font-mono text-xs leading-5">
-            {#each product.variants as v (v.sku)}
-              <span>{v.sku}</span>
-            {/each}
+            <AgentText md={product.variants.map((v) => v.sku).join(', ')}>
+              {#each product.variants as v (v.sku)}
+                <span>{v.sku}</span>
+              {/each}
+            </AgentText>
           </dd>
         </div>
       </dl>
