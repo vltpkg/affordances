@@ -11,7 +11,8 @@ import { pageMarkdown, type PageMarkdown, type PageMarkdownOptions } from '../cl
 // md's markers for vue: each renders the element md/react's does, the same attributes in the same order. render
 // functions, not templates: a template's <affordances-md> needs vue's isCustomElement, and without it the production
 // server render drops the marker and its children, with no warning. h() with a tag name always writes the element
-type Children = SlotsType<{ default?: () => VNodeChild }>
+/** the markers' slots: each takes its content as the default slot */
+export type MarkerSlots = SlotsType<{ default?: () => VNodeChild }>
 
 // display: contents keeps the element out of layout; a string, so the server writes it as react does
 const marker = (mode: string, attrs: Record<string, unknown>, children: VNodeChild) =>
@@ -20,7 +21,7 @@ const marker = (mode: string, attrs: Record<string, unknown>, children: VNodeChi
 // left out of the markdown: promos, chrome inside main, third-party widgets
 export const AgentSkip = defineComponent({
   name: 'AgentSkip',
-  slots: Object as Children,
+  slots: Object as MarkerSlots,
   setup:
     (_, { slots }) =>
     () =>
@@ -30,7 +31,7 @@ export const AgentSkip = defineComponent({
 // when present, only these subtrees (in document order) become the markdown
 export const AgentMain = defineComponent({
   name: 'AgentMain',
-  slots: Object as Children,
+  slots: Object as MarkerSlots,
   setup:
     (_, { slots }) =>
     () =>
@@ -40,7 +41,7 @@ export const AgentMain = defineComponent({
 // in the markdown, hidden from people. it must say what the page already shows people: not for cloaking
 export const AgentOnly = defineComponent({
   name: 'AgentOnly',
-  slots: Object as Children,
+  slots: Object as MarkerSlots,
   // hidden, not display: contents, which would override it and show it
   setup:
     (_, { slots }) =>
@@ -52,7 +53,7 @@ export const AgentOnly = defineComponent({
 export const AgentText = defineComponent({
   name: 'AgentText',
   props: { md: { type: String, required: true }, block: Boolean },
-  slots: Object as Children,
+  slots: Object as MarkerSlots,
   setup:
     (props, { slots }) =>
     () =>
@@ -68,7 +69,7 @@ export const AgentText = defineComponent({
 export const AgentSlot = defineComponent({
   name: 'AgentSlot',
   props: { name: { type: String, required: true } },
-  slots: Object as Children,
+  slots: Object as MarkerSlots,
   setup:
     (props, { slots }) =>
     () =>
