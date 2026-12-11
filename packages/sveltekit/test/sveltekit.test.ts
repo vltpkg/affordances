@@ -54,11 +54,22 @@ const app = async (build: { name?: string; pathsOrigin?: string } = {}) => {
     input: z.object({}),
     run: () => sveltekit.redirect('/account/orders'),
   })
+  // as an example's addToCart starts a session: a cookie through kit's request event
+  const startSession = defineAction({
+    name: 'startSession',
+    description: 'Start a session',
+    input: z.object({}),
+    expose: 'public',
+    run: () => {
+      kit.getRequestEvent().cookies.set('sid', 'new', { path: '/' })
+      return {}
+    },
+  })
   kit.setKit({
     modules: {
       '/src/routes/cart/state.server.ts': { default: state },
       '/src/routes/cart/actions.server.ts': { addToCart, placeOrder, notAnAction: 'x' },
-      '/src/routes/(shop)/products/[slug]/actions.server.ts': { addToCart },
+      '/src/routes/(shop)/products/[slug]/actions.server.ts': { addToCart, startSession },
     },
     build,
   })
@@ -245,4 +256,21 @@ test("the plugin: md's server copy through vite, the glob of the graph files, an
     name: 'Shop',
   })
   expect(plugin.resolveId('other')).toBeUndefined()
+})
+
+test("cookies an action's run sets through kit's event are on the call's response, which is the handle's own", async () => {
+  const { affordancesHandle, withEvent } = await app()
+  const handle = affordancesHandle()
+  const set: string[] = []
+  const cookies = {
+    set: (name: string) => void set.push(name),
+    serialize: (name: string, value: string, options: { path: string }) =>
+      `${name}=${value}; Path=${options.path}`,
+  }
+  const event = { ...call('/products/tee', 'startSession', {}), cookies }
+  // kit's getRequestEvent() is the event the handle gets
+  const response = await withEvent(event, () => handle({ event, resolve: html }))
+  expect(response.status).toBe(200)
+  expect(set).toEqual(['sid'])
+  expect(response.headers.getSetCookie()).toEqual(['sid=new; Path=/'])
 })

@@ -36,7 +36,38 @@ export const originOf = (
   return pathsOrigin ? new URL(pathsOrigin).origin : undefined
 }
 
-type Event = { request: Request; url: URL }
+type Cookies = {
+  set: (name: string, value: string, options: { path: string } & Record<string, unknown>) => void
+  serialize: (
+    name: string,
+    value: string,
+    options: { path: string } & Record<string, unknown>,
+  ) => string
+}
+type Event = { request: Request; url: URL; cookies?: Cookies }
+
+// kit puts the cookies set through event.cookies only on resolve()'s response, and an answer of the handler's is the
+// handle's own: the cookies a run or a state loader sets (cookies.delete sets too) are kept, as kit writes them, for it
+const recordCookies = (cookies: Cookies | undefined) => {
+  const lines: string[] = []
+  if (!cookies) return lines
+  const set = cookies.set.bind(cookies)
+  cookies.set = (name, value, options) => {
+    set(name, value, options)
+    lines.push(cookies.serialize(name, value, options))
+  }
+  return lines
+}
+const withCookies = (response: Response, lines: string[]) => {
+  if (lines.length === 0) return response
+  const headers = new Headers(response.headers)
+  for (const line of lines) headers.append('set-cookie', line)
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
 type Resolve<E extends Event> = (event: E) => Response | Promise<Response>
 
 export const affordancesHandle = ({ origin, allowedOrigins }: AffordancesHandleOptions = {}) => {
@@ -71,7 +102,10 @@ export const affordancesHandle = ({ origin, allowedOrigins }: AffordancesHandleO
     if (url.pathname === WELL_KNOWN_PATH && request.method === 'GET') return ready()(request)
     // a page with no graph is the page itself, as if this weren't here
     const graphed = hasGraph(url.pathname)
-    if (graphed && wantsGraph(request)) return ready()(request)
+    if (graphed && wantsGraph(request)) {
+      const cookies = recordCookies(event.cookies)
+      return withCookies(await ready()(request), cookies)
+    }
     const response = await resolve(event)
     if (!graphed || !/^text\/html/i.test(response.headers.get('content-type') ?? ''))
       return response
