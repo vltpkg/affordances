@@ -56,7 +56,8 @@ export const tanstackReader: OutputReader = {
   passthrough: (request) => new URL(request.url).pathname.startsWith(serverFns()),
 }
 
-type Fetch<Rest extends unknown[]> = (
+// the server entry's fetch, as createServerEntry takes it: the request, and what the platform passes beside it
+export type Fetch<Rest extends unknown[]> = (
   request: Request,
   ...rest: Rest
 ) => Response | Promise<Response>
