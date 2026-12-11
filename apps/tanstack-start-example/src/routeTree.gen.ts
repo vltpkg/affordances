@@ -14,6 +14,7 @@ import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
+import { Route as MembersRouteImport } from './routes/members'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as AccountOrdersRouteImport } from './routes/account/orders'
 import { Route as ProductsSlugRouteImport } from './routes/products/$slug'
@@ -43,6 +44,11 @@ const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
   path: '/llms.txt',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MembersRoute = MembersRouteImport.update({
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/members': typeof MembersRoute
   '/search': typeof SearchRoute
   '/account/orders': typeof AccountOrdersRoute
   '/products/$slug': typeof ProductsSlugRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/members': typeof MembersRoute
   '/search': typeof SearchRoute
   '/account/orders': typeof AccountOrdersRoute
   '/products/$slug': typeof ProductsSlugRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
+  '/members': typeof MembersRoute
   '/search': typeof SearchRoute
   '/account/orders': typeof AccountOrdersRoute
   '/products/$slug': typeof ProductsSlugRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/llms-full.txt'
     | '/llms.txt'
+    | '/members'
     | '/search'
     | '/account/orders'
     | '/products/$slug'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/llms-full.txt'
     | '/llms.txt'
+    | '/members'
     | '/search'
     | '/account/orders'
     | '/products/$slug'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/llms-full.txt'
     | '/llms.txt'
+    | '/members'
     | '/search'
     | '/account/orders'
     | '/products/$slug'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRoute
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
+  MembersRoute: typeof MembersRoute
   SearchRoute: typeof SearchRoute
   AccountOrdersRoute: typeof AccountOrdersRoute
   ProductsSlugRoute: typeof ProductsSlugRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LlmsDottxtRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/members': {
+      id: '/members'
+      path: '/members'
+      fullPath: '/members'
+      preLoaderRoute: typeof MembersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/search': {
       id: '/search'
       path: '/search'
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRoute,
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
+  MembersRoute: MembersRoute,
   SearchRoute: SearchRoute,
   AccountOrdersRoute: AccountOrdersRoute,
   ProductsSlugRoute: ProductsSlugRoute,
@@ -210,10 +231,11 @@ export const routeTree = rootRouteImport
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
+import type { startInstance } from './start.ts'
 declare module '@tanstack/react-start' {
   interface Register {
     ssr: true
     router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }
