@@ -54,6 +54,22 @@
       "types": "./dist/sveltekit-vite.d.ts",
       "default": "./dist/sveltekit-vite.js"
     },
+    "./nuxt": {
+      "types": "./dist/nuxt.d.ts",
+      "default": "./dist/nuxt.js"
+    },
+    "./nuxt/server": {
+      "types": "./dist/nuxt-server.d.ts",
+      "default": "./dist/nuxt-server.js"
+    },
+    "./nuxt/middleware": {
+      "types": "./dist/nuxt-middleware.d.ts",
+      "default": "./dist/nuxt-middleware.js"
+    },
+    "./nuxt/plugin": {
+      "types": "./dist/nuxt-plugin.d.ts",
+      "default": "./dist/nuxt-plugin.js"
+    },
     "./svelte": {
       "types": "./dist/svelte/index.d.ts",
       "svelte": "./dist/svelte/index.js",

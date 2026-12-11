@@ -1,0 +1,141 @@
+// @affordances/md/nuxt/server: md on Nuxt, in the app's server. the module (@affordances/md/nuxt) adds this file's
+// middleware and plugin to nitro itself; an app imports only the llms handlers, for server/routes/llms.txt.ts. a page
+// renders in process through nitro's localFetch, which runs the whole app (its route rules, its server middleware, the
+// static files and nuxt's renderer), so a page gated in server middleware is gated for its markdown too, with no
+// token or self-fetch. localFetch forwards nothing of the caller's on its own: the credentials a twin's page gets are
+// the ones md's handler passes, and llms-full.txt renders the public site
+import { build } from '#affordances-md/nuxt'
+import {
+  createLlmsFullHandler as serverLlmsFullHandler,
+  createLlmsTxtHandler as serverLlmsTxtHandler,
+  createMdHandler,
+  type LlmsFullOptions,
+  type LlmsTxtOptions,
+  type MdHandlerOptions,
+  type OutputReader,
+  plainReader,
+} from '../server/handler.ts'
+import { hasTwin, linkFor, type MdRoutes, negotiate } from '../server/rules.ts'
+import { mdPath } from '../path.ts'
+
+export const routes = (): MdRoutes => ({
+  pages: build.pages,
+  handlers: build.handlers,
+  public: build.public,
+  literal: build.literal,
+  aliases: build.aliases,
+  exclude: build.exclude,
+})
+
+// nuxt's own requests (its client's /_nuxt/ files, error page, islands and payloads) are never a page
+const internal = /^\/(?:_nuxt\/|__nuxt|_payload\.json$)|\/_payload\.json$/
+export const nuxtReader: OutputReader = {
+  ...plainReader,
+  name: 'Nuxt',
+  passthrough: (request) => internal.test(new URL(request.url).pathname),
+}
+
+// the slice of h3's event md reads, so the package needs no h3 or nitro of its own to type it
+export type H3Event = {
+  method: string
+  path: string
+  headers: Headers
+  web?: { request?: Request }
+  node?: { req?: { socket?: { encrypted?: boolean } } }
+}
+// the event's request, as h3's toWebRequest makes it: its own when nitro made the event from one (workerd), else from
+// its path and headers. the method and headers are all md reads: it answers GET and HEAD, which have no body. a
+// request nitro makes to prerender a page is for the site's url, when the module was given it
+export const requestOf = (event: H3Event) => {
+  if (build.site && event.headers.has('x-nitro-prerender'))
+    return new Request(new URL(event.path, build.site), {
+      method: event.method,
+      headers: event.headers,
+    })
+  if (event.web?.request) return event.web.request
+  const protocol = event.node?.req?.socket?.encrypted ? 'https' : 'http'
+  const url = new URL(event.path, `${protocol}://${event.headers.get('host') ?? 'localhost'}`)
+  return new Request(url, { method: event.method, headers: event.headers })
+}
+
+// h3 runs a function as an event handler when it's marked as one, as its defineEventHandler marks it
+export const asHandler = <F extends (event: H3Event) => unknown>(handler: F) =>
+  Object.assign(handler, { __is_handler__: true as const })
+
+type LocalFetch = (path: string, init?: RequestInit) => Promise<Response>
+let localFetch: LocalFetch | undefined
+// md's nitro plugin hands over nitroApp.localFetch when the server starts
+export const useLocalFetch = (fetch: LocalFetch) => {
+  localFetch = fetch
+}
+// a page in process: localFetch runs the app for a path, and goes over the network for anything else, so md only ever
+// gives it the url's path
+const render = async (url: URL, init: RequestInit) => {
+  if (!localFetch) throw new Error("@affordances/md: md's nitro plugin hasn't run")
+  return localFetch(url.pathname + url.search, init)
+}
+
+let handler: ((request: Request) => Promise<Response>) | undefined
+// the middleware the module adds: a page's markdown at the page's own url (/x.md, or /x asked for with Accept:
+// text/markdown), and nothing for any other request, which goes on to the app
+export const mdMiddleware = (options: MdHandlerOptions = {}) =>
+  asHandler((event: H3Event) => {
+    const request = requestOf(event)
+    if (negotiate(routes(), request, nuxtReader.passthrough) === undefined) return undefined
+    handler ??= createMdHandler({ ...options, routes, reader: nuxtReader, render })
+    return handler(request)
+  })
+
+// nuxt's render:response, as much of it as md reads and changes
+type Rendered = { body?: unknown; headers?: Record<string, string> }
+// a page's html gets its Link, Vary: Accept, and a <link rel="alternate"> in its head; a prerendered page gets the
+// <link> as it's written, and its Link from the route rule the module gives it
+export const withTwin = (rendered: Rendered, event: H3Event) => {
+  if (!build.link) return
+  const headers = (rendered.headers ??= {})
+  const type = Object.entries(headers).find(([name]) => name.toLowerCase() === 'content-type')
+  if (type && !/^text\/html/i.test(type[1])) return
+  const url = new URL(requestOf(event).url)
+  if (!hasTwin(routes(), url.pathname)) return
+  const link = linkFor(routes(), url)
+  if (link) {
+    headers.link = headers.link ? `${headers.link}, ${link}` : link
+    if (!/(^|,)\s*accept\s*(,|$)/i.test(headers.vary ?? ''))
+      headers.vary = headers.vary ? `${headers.vary}, Accept` : 'Accept'
+  }
+  const tag = `<link rel="alternate" type="text/markdown" href="${mdPath(url.pathname)}">`
+  if (typeof rendered.body === 'string' && !rendered.body.includes(tag))
+    rendered.body = rendered.body.replace('</head>', `${tag}</head>`)
+}
+
+// server/routes/llms.txt.ts: export default createLlmsTxtHandler({ … }). each page renders in process with its text;
+// a prerendered one too, as the static file nitro serves for it
+export const createLlmsTxtHandler = (options: LlmsTxtOptions = {}) =>
+  asHandler((event: H3Event) =>
+    serverLlmsTxtHandler({ ...options, routes, reader: nuxtReader, render, index: () => false })(
+      requestOf(event),
+    ),
+  )
+// server/routes/llms-full.txt.ts: export default createLlmsFullHandler({ … })
+export const createLlmsFullHandler = (options: LlmsFullOptions = {}) =>
+  asHandler((event: H3Event) =>
+    serverLlmsFullHandler({ ...options, routes, reader: nuxtReader, render, index: () => false })(
+      requestOf(event),
+    ),
+  )
+
+export {
+  type LlmsCache,
+  type LlmsFetchOptions,
+  type LlmsFullOptions,
+  type LlmsFullPage,
+  type LlmsLink,
+  type LlmsSection,
+  type LlmsTxtOptions,
+  type MdHandlerOptions,
+  type Pages,
+  PARTIAL_HEADER,
+  type Uncached,
+  UNCACHED_HEADER,
+} from '../server/handler.ts'
+export { mdPath } from '../path.ts'
