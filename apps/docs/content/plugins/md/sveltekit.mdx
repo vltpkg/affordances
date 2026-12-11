@@ -30,6 +30,10 @@ export const handle = sequence(mdHandle(), yourHandle)
 
 It goes first because SvelteKit matches `/blog/post.md` to `/blog/[slug]` with `slug` set to `post.md`. With md first, no handle of yours sees a twin's URL.
 
+## Markers
+
+md's [markers](/docs/plugins/md/markers#svelte), which shape what a page's twin says, are Svelte components from `@affordances/md/svelte`.
+
 ## Pages rendered on demand
 
 - **Twins at the page's own URL:** `mdHandle` answers `/cart.md`, or `/cart` requested with `Accept: text/markdown`.
