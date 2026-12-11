@@ -1,0 +1,44 @@
+// the example apps the suite runs against, and what each one has so far. a spec skips what an app doesn't have yet,
+// so each framework's suite grows as its packets land
+export type Feature =
+  // md: twins, Accept negotiation, the Link header, llms.txt and llms-full.txt
+  | 'md'
+  // a page whose server render redirects without the cookie member=1, and whose twin md gates the same way
+  | 'members'
+  // the page graph at each page's url, and actions called there
+  | 'graph'
+  // a person's controls call actions declared ui: true in UI mode
+  | 'ui'
+  // the page registers its actions as WebMCP tools
+  | 'webmcp'
+
+export type App = {
+  // the workspace directory, from the repo root
+  dir: string
+  // the port its production server listens on here (E2E_PORT overrides it)
+  port: number
+  features: Feature[]
+  // pages rendered per request, and pages prerendered at build (a prerendered page has no Accept or Link)
+  onDemand: string[]
+  prerendered: string[]
+}
+
+export const apps: Record<string, App> = {
+  'tanstack-start': {
+    dir: 'apps/tanstack-start-example',
+    port: 4410,
+    features: ['md', 'members', 'graph', 'ui', 'webmcp'],
+    onDemand: ['/', '/products/heavyweight-tee', '/cart'],
+    prerendered: [],
+  },
+}
+
+export const appName = process.env.E2E_APP ?? ''
+
+export const app = (): App => {
+  const found = apps[appName]
+  if (!found) throw new Error(`set E2E_APP to one of: ${Object.keys(apps).join(', ')}`)
+  return found
+}
+
+export const has = (feature: Feature) => app().features.includes(feature)
