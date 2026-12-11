@@ -266,3 +266,16 @@ test("on demand in production, md's links name a configured origin, or ORIGIN's 
     vi.unstubAllEnvs()
   }
 })
+
+test('a markdown request at //, /// or //?a is answered, never a thrown 500', async () => {
+  vi.stubEnv('ORIGIN', 'https://shop.test')
+  const { mdHandle, event } = await kit({ dev: false })
+  for (const at of ['//', '///', '//?a=1']) {
+    const answer = await mdHandle()({
+      event: event(at, { headers: { accept: 'text/markdown' } }),
+      resolve: resolveHtml,
+    })
+    expect([at, answer.status < 500]).toEqual([at, true])
+  }
+  vi.unstubAllEnvs()
+})
