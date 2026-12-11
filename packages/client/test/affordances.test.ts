@@ -315,7 +315,7 @@ test('a UI call in UI mode never asks to confirm; with onDelta, the app follows 
     (fetchMock = endpointAnswering('ui', { ok: true, redirect: '/account/orders' })),
   )
   const assign = vi.fn()
-  vi.stubGlobal('location', { assign })
+  vi.stubGlobal('location', { assign, origin: 'http://localhost:3000' })
   const confirm = vi.fn(async () => true)
   const onDelta = vi.fn()
   await createAffordancesClient({ path: '/checkout', confirm, onDelta }).call(
@@ -332,7 +332,7 @@ test('a UI call in UI mode never asks to confirm; with onDelta, the app follows 
 test('without onDelta, a UI redirect assigns the location; an agent call reports it and never follows it', async () => {
   vi.stubGlobal('fetch', (fetchMock = endpointAnswering('ui', { ok: true, redirect: '/done' })))
   const assign = vi.fn()
-  vi.stubGlobal('location', { assign })
+  vi.stubGlobal('location', { assign, origin: 'http://localhost:3000' })
   const affordances = createAffordancesClient({ path: '/checkout' })
   await affordances.call('placeOrder', {}, { via: 'ui' })
   expect(assign).toHaveBeenCalledWith('/done')
@@ -351,22 +351,48 @@ test("a call can name another page's action: it goes to that page's endpoint", a
   expect(posts().map((p) => p.url)).toEqual(['/api/', '/api/cart'])
 })
 
-test('a named page must be a path on this site: never a url, //host or backslash, and nothing is sent', async () => {
+test('a named page must resolve to this site: what the url parser makes of it is checked, and nothing else is sent', async () => {
   const affordances = createAffordancesClient({ path: '/cart' })
   for (const path of [
+    '/\t/evil.test',
+    '/\n/evil.test',
+    '/\r/x',
+    '/\t\\evil.test',
+    '\\evil.test',
+    '/\\evil.test',
+    '//evil.test',
     'https://evil.test/',
-    '//evil.test/',
-    '/\\evil.test/',
-    '\\\\evil.test/',
+    'https:evil.test',
+    ' /x',
     'evil.test/',
     '',
     'javascript:alert(1)',
-    '/a\\b',
+    '/a\u0000b',
+    '/a\u007fb',
   ])
     await expect(affordances.call('subscribe', {}, { via: 'ui', path })).rejects.toThrow(
       "call's path must be a path on this site",
     )
   expect(posts()).toEqual([])
-  await affordances.call('subscribe', {}, { via: 'ui', path: '/?from=footer' })
-  expect(posts().map((p) => p.url)).toEqual(['/?from=footer'])
+  // same-origin controls: an encoded slash stays a path segment, a query stays, a fragment isn't sent
+  await affordances.call('subscribe', {}, { via: 'ui', path: '/%2F/evil.test' })
+  await affordances.call('subscribe', {}, { via: 'ui', path: '/?from=footer#signup' })
+  await affordances.call('subscribe', {}, { via: 'ui', path: '/a/../b' })
+  expect(posts().map((p) => p.url)).toEqual(['/%2F/evil.test', '/?from=footer', '/b'])
+})
+
+// a UI call whose endpoint answers with this redirect
+const placeWith = async (redirect: string) => {
+  vi.stubGlobal('fetch', (fetchMock = endpointAnswering('ui', { ok: true, redirect })))
+  await createAffordancesClient({ path: '/checkout' }).call('placeOrder', {}, { via: 'ui' })
+}
+
+test('the client follows only an http(s) redirect on its own', async () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { assign, origin: 'http://localhost:3000' })
+  for (const redirect of ['javascript:alert(1)', 'data:text/html,x', 'mailto:a@b.c'])
+    await placeWith(redirect)
+  expect(assign).not.toHaveBeenCalled()
+  await placeWith('https://pay.example/x')
+  expect(assign).toHaveBeenCalledWith('https://pay.example/x')
 })

@@ -62,6 +62,39 @@ const development = () => {
   }
 }
 
+// where a page is: the browser's own origin, or, with no location (a test, a server), a stand-in one
+const here = () => (typeof location === 'undefined' ? 'http://site.invalid' : location.origin)
+
+// a page a call names: resolved as the url parser resolves it, and refused unless it lands on this site. the string must
+// start with / and hold no backslash or control character, so nothing depends on what the parser drops or rewrites
+// (it reads \ as /, and strips tabs and line breaks, so /<tab>/host is //host). what's sent is the resolved path
+// and query, never the string itself
+const onThisSite = (path: string) => {
+  const refuse = () => {
+    throw new TypeError(
+      `call's path must be a path on this site, starting with /: ${JSON.stringify(path)}`,
+    )
+  }
+  // oxlint-disable-next-line no-control-regex -- the control characters are what this refuses
+  if (!path.startsWith('/') || /[\\\u0000-\u001f\u007f]/.test(path)) return refuse()
+  let url: URL
+  try {
+    url = new URL(path, here())
+  } catch {
+    return refuse()
+  }
+  return url.origin === here() ? url.pathname + url.search : refuse()
+}
+
+// a redirect the client follows on its own: http(s) only, relative or absolute; any other scheme is left unfollowed
+const isWeb = (url: string) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(url, here()).protocol)
+  } catch {
+    return false
+  }
+}
+
 // the endpoint answers both modes in the same shapes, and says in a header which one ran
 const post = async (url: string, body: object, { via }: CallOptions) => {
   const response = await fetch(url, {
@@ -111,15 +144,9 @@ export const createAffordancesClient = ({
   }
 
   const call = async (action: string, input?: unknown, options: CallOptions = {}) => {
-    // a named page must be this site's: a path, never a url or a protocol-relative //host, and no backslash, which a
-    // browser reads as a slash
-    if (options.path !== undefined && !/^\/(?!\/)[^\\]*$/.test(options.path))
-      throw new TypeError(
-        `call's path must be a path on this site, starting with one /: ${options.path}`,
-      )
     // the page this call is for, fixed now: a person who navigates while deciding approved this page's action, not the
-    // next one's
-    const url = endpoint(options.path ?? path)
+    // next one's. a named page is sent as what it resolves to on this site, never as the string it was given
+    const url = endpoint(options.path === undefined ? path : onThisSite(options.path))
     const ui = options.via === 'ui'
     let { delta, ran } = await post(url, { action, input }, options)
     // a UI call never confirms: UI mode doesn't ask, and a call the server ran under agent rules instead is a
@@ -134,7 +161,7 @@ export const createAffordancesClient = ({
       ({ delta } = await post(url, { action, input, confirm: true }, options))
     set({ lastDelta: delta })
     if (onDelta) onDelta(delta)
-    else if (ui && delta.redirect) location.assign(delta.redirect)
+    else if (ui && delta.redirect && isWeb(delta.redirect)) location.assign(delta.redirect)
     await load().catch(() => {})
     return delta
   }
