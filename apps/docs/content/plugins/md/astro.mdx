@@ -105,6 +105,8 @@ md and `@affordances/astro` each pick an origin from what's trusted, in their ow
 - **The graph's UI mode:** this is a check that a page's call came from your own site, so the origin you configured comes first. It refuses a page on another name that resolves to your server.
 - **The Host header:** UI mode falls back to it only to admit a call. md never builds a link from it, because a link from an untrusted Host could be poisoned into a cached `llms.txt`.
 
+**On Cloudflare Workers,** the platform builds the request's URL from the hostname it came in on, and Cloudflare only routes your own hostnames to your worker, so Astro and md trust it. Links name the hostname the request came in on. With a custom domain and `workers.dev` both on, a `workers.dev` request links to `workers.dev`. Set `AFFORDANCES_ORIGIN`, or turn `workers.dev` off, if you want one name.
+
 **Set `site` or `AFFORDANCES_ORIGIN` on a deployed site.** With neither, and no `allowedDomains`, md's links are relative.
 
 ## Options
