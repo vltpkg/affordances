@@ -1,15 +1,15 @@
 import { error } from '@sveltejs/kit'
-import { z } from 'zod'
 import { related } from '@affordances/example-store/content'
 import * as store from '@affordances/example-store/store'
-import { attempt, parse } from '#lib/server/actions.ts'
 import { loadProductContent } from '#lib/server/content.ts'
 import { card, listing } from '#lib/server/listing.ts'
 import { loadProduct } from '#lib/server/product.ts'
-import { ensureSession, getSessionId } from '#lib/server/session.ts'
+import { getSessionId } from '#lib/server/session.ts'
+import { formAction } from '@affordances/sveltekit'
+import { addToCart } from './actions.server.ts'
 import type { Actions, PageServerLoad } from './$types'
 
-// seam (P3-graph): loadProduct is what the product page's defineState returns; the rest is storefront copy
+// the rest is storefront copy beside the product's state
 export const load: PageServerLoad = ({ params, cookies }) => {
   const product = store.getProduct(params.slug)
   const state = loadProduct(params.slug, getSessionId(cookies))
@@ -23,19 +23,5 @@ export const load: PageServerLoad = ({ params, cookies }) => {
   }
 }
 
-const addToCartInput = z.object({
-  sku: z.string(),
-  quantity: z.coerce.number().int().min(1).max(10).default(1),
-})
-
-// shell scaffolding: P3-graph replaces this with the UI path through the Affordances endpoint (DECISIONS 4)
-// seam (P3-graph): addToCart becomes defineAction 'addToCart', with its stock guard and effects: ['cart']
-export const actions: Actions = {
-  addToCart: async ({ request, cookies }) => {
-    const input = await parse(request, addToCartInput, 'Pick a variant and a quantity from 1 to 10')
-    if (!input.ok) return input.failure
-    const { sku, quantity } = input.data
-    const sid = ensureSession(cookies)
-    return attempt(() => store.addToCart(sid, sku, quantity))
-  },
-}
+// the purchase form runs addToCart (actions.server.ts) as the person's own call, with JavaScript on or off
+export const actions: Actions = { addToCart: formAction(addToCart) }

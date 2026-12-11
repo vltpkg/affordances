@@ -1,4 +1,5 @@
 import { md } from '@affordances/md/sveltekit/vite'
+import { affordances } from '@affordances/sveltekit/vite'
 import adapter from '@sveltejs/adapter-node'
 import { sveltekit } from '@sveltejs/kit/vite'
 import tailwindcss from '@tailwindcss/vite'
@@ -23,5 +24,7 @@ export default defineConfig({
       prerender: { crawl: false, entries: ['*', '/pages/about.md'] },
     }),
     md(),
+    // each page's graph: the state.server.ts and actions.server.ts in its route's folder
+    affordances({ name: 'Acme Store' }),
   ],
 })
