@@ -207,4 +207,7 @@ test("while kit prerenders at its own placeholder origin, md's files link relati
     .map(([message]) => String(message))
     .filter((m) => m.includes('paths.origin'))
   expect(origin).toHaveLength(1)
+  // kit 3 reads its options from sveltekit() in vite.config; it has no svelte.config
+  expect(origin[0]).toContain("vite.config's sveltekit()")
+  expect(origin[0]).not.toContain('svelte.config')
 })

@@ -101,7 +101,7 @@ const served = async (request: Request, answer: (request: Request) => Promise<Re
   if (!warned) {
     warned = true
     console.warn(
-      "[@affordances/md] prerendered markdown links relative to the site, since it has no url: set paths.origin in svelte.config (paths: { origin: 'https://shop.example' }) to name it.",
+      "[@affordances/md] prerendered markdown links relative to the site, since it has no url: set paths.origin in vite.config's sveltekit() (sveltekit({ paths: { origin: 'https://shop.example' } })) to name it.",
     )
   }
   const response = await answer(new Request(new URL(url.pathname + url.search, NO_ORIGIN), request))
