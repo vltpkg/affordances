@@ -67,6 +67,19 @@ export const Route = createFileRoute('/llms-full.txt')({
 
 They take the options in [llms.txt](/docs/plugins/md/llms), and render each page through `withMd`, in process. Without `withMd` in `src/server.ts`, they fetch the pages over the network, get no Markdown, and the server says why.
 
+## The origin links name
+
+A twin's `url` and canonical `Link`, and every link in llms.txt and llms-full.txt, name one origin. md never takes it from a request's `Host` header: on Node, TanStack Start builds the request's URL from that header, and anyone can send one.
+
+1. `md({ origin })` in `vite.config.ts`.
+2. `AFFORDANCES_ORIGIN`, read as the server runs.
+3. The request's URL, where something besides its `Host` made it: under `vite dev`, which refuses a `Host` that isn't the server's own, and on Cloudflare Workers.
+4. Otherwise none: links are relative to the site (`/cart.md`), and the server says once to set an origin.
+
+The pages themselves still render at the request's own URL.
+
+**On Cloudflare Workers,** the platform builds the request's URL from the hostname it came in on, and Cloudflare only routes your own hostnames to your worker, so md trusts it. Links name the hostname the request came in on. With a custom domain and `workers.dev` both on, a `workers.dev` request links to `workers.dev`. Set `md({ origin })` or `AFFORDANCES_ORIGIN`, or turn `workers.dev` off, if you want one name.
+
 ## Options
 
 `md()` takes the options it takes on Next.js, with path sources in the same syntax:
@@ -74,6 +87,7 @@ They take the options in [llms.txt](/docs/plugins/md/llms), and render each page
 - `link`, `true` by default: the `Link` header on each page.
 - `exclude`: URLs md leaves alone, as on [Next.js](/docs/plugins/md/setup#pages-md-leaves-alone). `md({ exclude: ['/account/:path*'] })` gives those pages no twin (`/account/orders.md` is a `404` and `Accept: text/markdown` a `406`, as without md), no `Link`, and no entry in either llms file.
 - `literalMd` and `aliases`: as on [Next.js](/docs/plugins/md/setup#pages-whose-url-ends-in-md).
+- `origin`: your site's public origin, `md({ origin: 'https://shop.example' })`, which the links name. See [the origin links name](#the-origin-links-name).
 - `routeTree`: where the route tree is, from the project root, when it isn't where `tsr.config.json` or the router's default puts it.
 
 A source md can't read throws when Vite loads the config, not on the first request.

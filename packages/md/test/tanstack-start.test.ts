@@ -2,7 +2,12 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { createLlmsTxtHandler, tanstackReader, withMd } from '../src/tanstack-start/index.ts'
+import {
+  createLlmsFullHandler,
+  createLlmsTxtHandler,
+  tanstackReader,
+  withMd,
+} from '../src/tanstack-start/index.ts'
 import { nextRoutes, type RouteNode, treeRoutes } from '../src/tanstack-start/routes.ts'
 import { md } from '../src/tanstack-start/vite.ts'
 import { setBuild } from './tanstack-build.ts'
@@ -226,7 +231,7 @@ const project = ({ tsr, files = [] }: { tsr?: object; files?: string[] } = {}) =
   return root
 }
 const generated = (plugin: ReturnType<typeof md>, root: string, publicDir: string | false) => {
-  plugin.configResolved({ root, publicDir })
+  plugin.configResolved({ root, publicDir, command: 'build' })
   const id = plugin.resolveId('virtual:affordances-md/tanstack-start')
   expect(id).toBe('\0virtual:affordances-md/tanstack-start')
   return plugin.load(id!)!
@@ -246,6 +251,7 @@ test("md()'s plugin: the route tree the router writes, public/'s files and md()'
     aliases: [],
     exclude: ['/admin/:path*'],
     link: true,
+    dev: false,
   })
   expect(plugin.configEnvironment('ssr', {})).toEqual({
     resolve: { noExternal: ['@affordances/md'] },
@@ -274,7 +280,7 @@ test("md()'s plugin throws on a source the rules can't read, when vite loads its
 test("md()'s plugin, under vite dev: a .md url that isn't a file in public/ goes to the server as a document", () => {
   const root = project({ files: ['notes.md'] })
   const plugin = md()
-  plugin.configResolved({ root, publicDir: path.join(root, 'public') })
+  plugin.configResolved({ root, publicDir: path.join(root, 'public'), command: 'serve' })
   let handle: Parameters<
     Parameters<typeof plugin.configureServer.handler>[0]['middlewares']['use']
   >[0]
@@ -296,4 +302,63 @@ test("md()'s plugin, under vite dev: a .md url that isn't a file in public/ goes
   expect(dest('/cart.md', { 'sec-fetch-dest': 'image' })).toBe('image')
   expect(dest('/cart')).toBeUndefined()
   expect(dest('/../../etc/x.md')).toBe('document')
+})
+
+// a production server's request, sent with a Host of an attacker's: on node, start's request url is built from it
+const poisoned = (at: string) =>
+  new Request(`http://evil.example${at}`, { headers: { host: 'evil.example' } })
+test("in production, md's links name md({ origin }), then AFFORDANCES_ORIGIN, and never a poisoned Host", async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const tree = route(undefined, {}, Object.values(store().children!))
+  // nothing configured: links relative to the site, said once; the pages render at the request's own origin
+  setBuild(tree, { dev: false })
+  const fetch = withMd(app)
+  const twin = await fetch(poisoned('/cart.md'))
+  const text = await twin.text()
+  expect(text).toContain('url: "/cart"')
+  expect(text).not.toContain('evil.example')
+  expect(twin.headers.get('link')).toBe('</cart>; rel="canonical"')
+  const llms = await (await createLlmsTxtHandler()(poisoned('/llms.txt'))).text()
+  expect(llms).toContain('[/cart](/cart.md)')
+  expect(llms).toContain('# This site')
+  expect(llms).not.toContain('evil.example')
+  const full = await (await createLlmsFullHandler()(poisoned('/llms-full.txt'))).text()
+  expect(full).not.toContain('evil.example')
+  expect(full).not.toContain('no-origin.invalid')
+  expect(
+    warn.mock.calls.filter(([m]) => String(m).includes("md({ origin: 'https://shop.example' })")),
+  ).toHaveLength(1)
+  // md({ origin }) first, then AFFORDANCES_ORIGIN
+  for (const [given, env, own] of [
+    ['https://shop.example/base', 'https://public.example', 'https://shop.example'],
+    [undefined, 'https://public.example', 'https://public.example'],
+  ] as const) {
+    vi.stubEnv('AFFORDANCES_ORIGIN', env)
+    setBuild(tree, { dev: false, ...(given && { origin: new URL(given).origin }) })
+    calls = []
+    const configured = withMd(app)
+    const twinText = await (await configured(poisoned('/cart.md'))).text()
+    expect(twinText).toContain(`url: "${own}/cart"`)
+    expect(twinText).not.toContain('evil.example')
+    const index = await (await createLlmsTxtHandler()(poisoned('/llms.txt'))).text()
+    expect(index).toContain(`[/cart](${own}/cart.md)`)
+    expect(index).not.toContain('evil.example')
+    vi.unstubAllEnvs()
+  }
+  // cloudflare's workers route only the site's own hostnames to it: there the request's url is the site's
+  vi.stubGlobal('navigator', { userAgent: 'Cloudflare-Workers' })
+  setBuild(tree, { dev: false })
+  expect(await (await withMd(app)(new Request(`${site}/cart.md`))).text()).toContain(
+    `url: "${site}/cart"`,
+  )
+})
+
+test("md({ origin })'s plugin: its origin only, and whether vite serves or builds", () => {
+  const root = project()
+  const plugin = md({ origin: 'https://shop.example/base/' })
+  plugin.configResolved({ root, publicDir: false, command: 'build' })
+  const id = plugin.resolveId('virtual:affordances-md/tanstack-start')!
+  expect(plugin.load(id)).toContain('"origin":"https://shop.example","dev":false')
+  plugin.configResolved({ root, publicDir: false, command: 'serve' })
+  expect(plugin.load(id)).toContain('"dev":true')
 })

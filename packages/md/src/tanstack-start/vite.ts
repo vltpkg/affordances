@@ -15,13 +15,16 @@ export type MdOptions = {
   // urls md leaves alone, as path sources (['/admin/:path*']): no twin (.md and Accept: text/markdown get what they'd
   // get without md), no Link header, no entry in llms.txt or llms-full.txt
   exclude?: string[]
+  // the site's public origin, which md's links name (https://shop.example): before AFFORDANCES_ORIGIN. on node a
+  // request's url comes from its Host header, which md never links from
+  origin?: string
   // the route tree TanStack Router generates, from the project root: tsr.config.json's generatedRouteTree, or
   // src/routeTree.gen.ts
   routeTree?: string
 }
 
 // the slice of vite's plugin api md() uses, so the package needs no vite of its own to type it
-type Config = { root: string; publicDir: string | false }
+type Config = { root: string; publicDir: string | false; command: 'build' | 'serve' }
 type EnvironmentConfig = { resolve?: { noExternal?: unknown } }
 type DevRequest = { url?: string; headers: Record<string, string | string[] | undefined> }
 type DevServer = {
@@ -75,6 +78,7 @@ export const md = ({
   aliases = {},
   exclude = [],
   routeTree,
+  origin,
 }: MdOptions = {}): MdPlugin => {
   // a source the rules can't read throws here, when vite loads its config, not on the first request
   for (const source of [...literalMd, ...exclude]) sourceRegex(source)
@@ -83,7 +87,7 @@ export const md = ({
   let served = ''
   return {
     name: 'affordances-md',
-    configResolved: ({ root, publicDir }) => {
+    configResolved: ({ root, publicDir, command }) => {
       const path = process.getBuiltinModule('node:path')
       served = publicDir || ''
       const build: Build = {
@@ -93,6 +97,8 @@ export const md = ({
         aliases: Object.entries(aliases),
         exclude,
         link,
+        ...(origin && { origin: new URL(origin).origin }),
+        dev: command === 'serve',
       }
       source = [
         `export { routeTree } from ${JSON.stringify(routeTreeOf(root, routeTree))}`,

@@ -63,11 +63,69 @@ type Fetch<Rest extends unknown[]> = (
 // the app's fetch with md, as withMd last wrapped it: llms.txt's handlers render through it
 let app: ((request: Request) => Promise<Response>) | undefined
 let unwrapped = false
-const adapter = (render: (request: Request) => Promise<Response>): MdAdapter => ({
+// pages render at the request's own origin, whatever origin md's links name (see served)
+const adapter = (render: (request: Request) => Promise<Response>, origin: string): MdAdapter => ({
   routes,
   reader: tanstackReader,
-  render: (url, init) => render(new Request(url, init)),
+  render: (url, init) => render(new Request(new URL(url.pathname + url.search, origin), init)),
 })
+
+// the origin md's links name: md({ origin }), then AFFORDANCES_ORIGIN; else the request's own (undefined) where
+// something besides its Host made it, a platform that routes only the site's own hostnames to the app (cloudflare's
+// workers) or vite dev (its allowedHosts check); else none, and the links are relative to the site
+const NO_ORIGIN = 'https://no-origin.invalid'
+const hostRouted = () =>
+  (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ===
+  'Cloudflare-Workers'
+const linkOrigin = () => {
+  const { build } = loaded!
+  if (build.origin) return build.origin
+  const env = process.env.AFFORDANCES_ORIGIN
+  if (env) return new URL(env).origin
+  return build.dev || hostRouted() ? undefined : NO_ORIGIN
+}
+let warned = false
+// a text without an origin: its links relative to the site, and llms.txt's heading, which names the host when given
+// no title, naming none
+const relative = (text: string) =>
+  text
+    .split(`${NO_ORIGIN}/`)
+    .join('/')
+    .replace(
+      new RegExp(`^# ${new URL(NO_ORIGIN).host.replaceAll('.', '\\.')}$`, 'm'),
+      '# This site',
+    )
+// md's answer, with its links on linkOrigin(), never one a request's Host decided
+const served = async (
+  request: Request,
+  answer: (request: Request, origin: string) => Promise<Response>,
+) => {
+  const url = new URL(request.url)
+  const own = linkOrigin()
+  if (!own) return answer(request, url.origin)
+  const response = await answer(
+    new Request(new URL(url.pathname + url.search, own), request),
+    url.origin,
+  )
+  if (own !== NO_ORIGIN) return response
+  if (!warned) {
+    warned = true
+    console.warn(
+      "[@affordances/md] markdown links relative to the site, since its url is only the Host each request names: set md({ origin: 'https://shop.example' }) in vite.config.ts, or AFFORDANCES_ORIGIN, to name it.",
+    )
+  }
+  if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response
+  const headers = new Headers(response.headers)
+  headers.delete('content-length')
+  // its canonical Link too, the page's own url
+  const canonical = headers.get('link')
+  if (canonical) headers.set('link', relative(canonical))
+  return new Response(relative(await response.text()), {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
 
 // a page's html with its Link to its twin, and Vary: Accept, since its url answers markdown too
 const withLink = (request: Request, response: Response) => {
@@ -96,7 +154,9 @@ export const withMd = <Rest extends unknown[]>(
     if (negotiate(routes(), request, tanstackReader.passthrough) !== undefined) {
       // the page renders as a request of the app's own, with what its server passed this one (a platform's context)
       const render = (inner: Request) => wrapped(inner, ...rest)
-      return serverMdHandler({ ...options, ...adapter(render) })(request)
+      return served(request, (linked, origin) =>
+        serverMdHandler({ ...options, ...adapter(render, origin) })(linked),
+      )
     }
     const response = await fetch(request, ...rest)
     return build.link ? withLink(request, response) : response
@@ -118,14 +178,24 @@ const render = (request: Request) => {
 }
 
 // a server route's GET: createFileRoute('/llms.txt')({ server: { handlers: { GET: ({ request }) => llmsTxt(request) } } })
-const loading = (handler: (request: Request) => Promise<Response>) => async (request: Request) => {
-  await load()
-  return handler(request)
+const loading =
+  (handler: (origin: string) => (request: Request) => Promise<Response>) =>
+  async (request: Request) => {
+    await load()
+    return served(request, (linked, origin) => handler(origin)(linked))
+  }
+// each request's handler renders at that request's origin. one is made here too, so an option md refuses throws when
+// the route's module loads, not on its first request
+export const createLlmsTxtHandler = (options: LlmsTxtOptions = {}) => {
+  const of = (origin: string) => serverLlmsTxtHandler({ ...options, ...adapter(render, origin) })
+  of(NO_ORIGIN)
+  return loading(of)
 }
-export const createLlmsTxtHandler = (options: LlmsTxtOptions = {}) =>
-  loading(serverLlmsTxtHandler({ ...options, ...adapter(render) }))
-export const createLlmsFullHandler = (options: LlmsFullOptions = {}) =>
-  loading(serverLlmsFullHandler({ ...options, ...adapter(render) }))
+export const createLlmsFullHandler = (options: LlmsFullOptions = {}) => {
+  const of = (origin: string) => serverLlmsFullHandler({ ...options, ...adapter(render, origin) })
+  of(NO_ORIGIN)
+  return loading(of)
+}
 
 export {
   type LlmsCache,

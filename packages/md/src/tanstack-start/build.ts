@@ -7,6 +7,10 @@ export type Build = {
   exclude: string[]
   // the Link header on each page with a twin
   link: boolean
+  // md({ origin })'s origin: the one md's links name, before AFFORDANCES_ORIGIN
+  origin?: string
+  // vite dev, whose allowedHosts check refuses a Host that isn't the server's own: there a request's url is the site's
+  dev: boolean
 }
 
 // the virtual module md()'s plugin answers for the runtime's import
