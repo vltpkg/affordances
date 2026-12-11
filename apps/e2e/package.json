@@ -7,7 +7,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test:e2e": "node run.ts",
-    "test:e2e:tanstack-start": "E2E_APP=tanstack-start playwright test"
+    "test:e2e:tanstack-start": "E2E_APP=tanstack-start playwright test",
+    "test:e2e:astro": "E2E_APP=astro playwright test"
   },
   "devDependencies": {
     "@affordances/example-store": "workspace:*",

@@ -15,7 +15,8 @@ test.describe('md', () => {
   test('a product page reads as markdown, with its markers applied', async ({ request }) => {
     const res = await request.get('/products/heavyweight-tee.md')
     expect(res.status()).toBe(200)
-    expect(res.headers()['content-type']).toBe(markdown)
+    // a prerendered twin is a file, served with whatever charset the host gives it
+    expect(res.headers()['content-type']).toMatch(/^text\/markdown/)
     const text = await res.text()
     expect(text).toContain(`# ${tee.name}`)
     // the SKU row is an AgentText marker: the skus, comma-separated, in place of the swatches

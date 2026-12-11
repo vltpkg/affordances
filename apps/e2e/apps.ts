@@ -11,6 +11,8 @@ export type Feature =
   | 'ui'
   // the page registers its actions as WebMCP tools
   | 'webmcp'
+  // search results render on the server, so search works with JavaScript off
+  | 'ssr-search'
 
 export type App = {
   // the workspace directory, from the repo root
@@ -30,9 +32,16 @@ export const apps: Record<string, App> = {
   'tanstack-start': {
     dir: 'apps/tanstack-start-example',
     port: 4410,
-    features: ['md', 'members', 'graph', 'ui', 'webmcp'],
+    features: ['md', 'members', 'graph', 'ui', 'webmcp', 'ssr-search'],
     onDemand: ['/', '/products/heavyweight-tee', '/cart'],
     prerendered: [],
+  },
+  astro: {
+    dir: 'apps/astro-example',
+    port: 4411,
+    features: ['md', 'members'],
+    onDemand: ['/cart', '/account/orders'],
+    prerendered: ['/', '/products/heavyweight-tee', '/pages/about'],
   },
 }
 
