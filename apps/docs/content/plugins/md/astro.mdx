@@ -21,6 +21,10 @@ export default defineConfig({
 
 That's the whole setup. `site` gives `llms.txt` its links.
 
+## Markers
+
+md's [markers](/docs/plugins/md/markers#astro), which shape what a page's twin says, are Astro components from `@affordances/md/astro/components`.
+
 ## Prerendered pages
 
 A prerendered page is a file that the host serves without running your app, so md does its work at build:
@@ -78,4 +82,3 @@ Every page renders on request, so prerendered pages get the `Link` header instea
 ## Not yet on Astro
 
 - **`markdown.ts`:** a route's own [`markdown.ts`](/docs/plugins/md/markdown-file) is Next.js only for now.
-- **Markers:** md's [markers](/docs/plugins/md/markers) for Astro are components from `@affordances/md/astro/components`.
