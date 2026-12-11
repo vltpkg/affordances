@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronRightIcon } from '@lucide/svelte'
   import { AgentText } from '@affordances/md/svelte'
+  import { affordance, getAffordances } from '@affordances/svelte'
   import { enhance } from '$app/forms'
   import { cn } from 'cn'
   import Gallery from '#lib/components/Gallery.svelte'
@@ -36,7 +37,8 @@
     return notes.length ? notes.join(' ') : 'In stock.'
   })
 
-  const add = submitting()
+  // the form action changes the store, so the page's graph (and its tools) refetches after it
+  const add = submitting(getAffordances().refresh)
   const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
   const heading = 'text-lg font-semibold tracking-tight'
 </script>
@@ -88,8 +90,14 @@
       </p>
       <p class="mt-6 max-w-prose text-pretty text-muted-foreground">{product.description}</p>
 
-      <!-- seam (P3-graph): affordance('addToCart', { sku }) for a single variant marks this form -->
-      <form method="POST" action="?/addToCart" use:enhance={add.enhance} class="mt-8">
+      <!-- a native form: kit's form action runs addToCart (formAction), with or without JS -->
+      <form
+        method="POST"
+        action="?/addToCart"
+        use:enhance={add.enhance}
+        {...affordance('addToCart', product.variants.length === 1 ? { sku: product.variants[0]!.sku } : undefined)}
+        class="mt-8"
+      >
         {#if product.option}
           <fieldset>
             <legend class="text-sm font-medium">{product.option}</legend>

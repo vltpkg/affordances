@@ -1,5 +1,6 @@
 <script lang="ts">
   import { enhance } from '$app/forms'
+  import { affordance, getAffordances } from '@affordances/svelte'
   import SubmitButton from '#lib/components/SubmitButton.svelte'
   import Totals from '#lib/components/Totals.svelte'
   import { submitting } from '#lib/submitting.svelte.ts'
@@ -16,7 +17,8 @@
 
   const short = $derived(data.cart.items.find((i) => i.quantity > i.stock))
   // kit follows the action's redirect to the orders, and reruns the layout's load for the header's count
-  const place = submitting()
+  // the form actions change the store, so the page's graph (and its tools) refetches after each
+  const place = submitting(getAffordances().refresh)
 </script>
 
 <svelte:head>
@@ -51,8 +53,15 @@
       <div class="mt-4">
         <Totals count={data.cart.count} total={data.cart.subtotal} />
       </div>
-      <!-- seam (P3-graph): affordance('placeOrder') marks this form -->
-      <form method="POST" action="?/placeOrder" use:enhance={place.enhance} class="mt-8">
+      <!-- a person's own submit: kit's form action runs placeOrder with no dialog, and its redirect is a 303 to the
+           orders. an agent's placeOrder asks the person first, in the layout's dialog -->
+      <form
+        method="POST"
+        action="?/placeOrder"
+        use:enhance={place.enhance}
+        {...affordance('placeOrder')}
+        class="mt-8"
+      >
         <SubmitButton
           pending={place.pending}
           size="lg"

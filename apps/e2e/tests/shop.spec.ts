@@ -49,7 +49,10 @@ test('a person browses, fills a cart, changes it, and checks out', async ({ page
   // a person's own controls never see a confirm dialog: that's for agents
   expect(await page.getByRole('dialog').count()).toBe(0)
 
-  if (has('ui')) {
+  if (has('form-actions')) {
+    // the controls are the framework's own form actions, not the endpoint: no call reaches it
+    expect(calls).toEqual([])
+  } else if (has('ui')) {
     const ran = calls.map((c) => [c.action, c.marker, c.ran])
     expect(ran).toEqual([
       ['addToCart', 'ui', 'ui'],
@@ -94,6 +97,41 @@ test('a person subscribes from the footer', async ({ page }) => {
 
 test.describe('with JavaScript off', () => {
   test.use({ javaScriptEnabled: false })
+
+  test('a person fills a cart, changes it, removes from it, and checks out, through native forms', async ({
+    page,
+  }) => {
+    test.skip(!has('form-actions'), 'no form actions on this app')
+    await page.goto('/products/heavyweight-tee')
+    await page.getByText('M', { exact: true }).click()
+    await page.getByLabel('Quantity').fill('2')
+    await page.getByRole('button', { name: 'Add to cart' }).click()
+    await expect(cart(page)).toHaveAccessibleName('Cart 2')
+
+    await page.goto('/products/sticker-sheet')
+    await page.getByRole('button', { name: 'Add to cart' }).click()
+    await expect(cart(page)).toHaveAccessibleName('Cart 3')
+
+    await page.goto('/cart')
+    await page.getByRole('button', { name: `One more ${tee.name}` }).click()
+    await expect(page.locator('output').first()).toHaveText('3')
+    await page.getByRole('button', { name: `One fewer ${tee.name}` }).click()
+    await expect(page.locator('output').first()).toHaveText('2')
+    const sticker = page
+      .getByRole('listitem')
+      .filter({ hasText: 'Sticker Sheet' })
+      .getByRole('button', { name: 'Remove' })
+    await sticker.click()
+    // its cart line is gone (the product can come back below, as an upsell)
+    await expect(sticker).toHaveCount(0)
+    await expect(cart(page)).toHaveAccessibleName('Cart 2')
+
+    await page.getByRole('link', { name: 'Check out' }).click()
+    await page.getByRole('button', { name: 'Place order' }).click()
+    // placeOrder's redirect is the form action's 303
+    await expect(page).toHaveURL(/\/account\/orders$/)
+    await expect(page.locator('ol > li').first()).toContainText(`2 × ${tee.name}, Size M`)
+  })
 
   test('a person browses (and searches, where results render on the server)', async ({ page }) => {
     await page.goto('/')

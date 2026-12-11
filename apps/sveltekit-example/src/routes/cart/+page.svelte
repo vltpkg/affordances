@@ -1,6 +1,7 @@
 <script lang="ts">
   import { MinusIcon, PlusIcon } from '@lucide/svelte'
   import { enhance } from '$app/forms'
+  import { affordance, getAffordances } from '@affordances/svelte'
   import { cn } from 'cn'
   import ProductArt from '#lib/components/ProductArt.svelte'
   import ProductList from '#lib/components/ProductList.svelte'
@@ -13,7 +14,8 @@
   let { data, form }: PageProps = $props()
 
   // one for all the cart's forms: while one change runs, the others wait for its fresh state
-  const change = submitting()
+  // the form actions change the store, so the page's graph (and its tools) refetches after each
+  const change = submitting(getAffordances().refresh)
 </script>
 
 <svelte:head>
@@ -53,12 +55,12 @@
               >
             </p>
             <div class="mt-3 flex items-center gap-2">
-              <!-- seam (P3-graph): affordance('updateQuantity', { sku }) marks this form -->
               <!-- the pressed button's name and value come with the form data -->
               <form
                 method="POST"
                 action="?/updateQuantity"
                 use:enhance={change.enhance}
+                {...affordance('updateQuantity', { sku: item.sku })}
                 class="flex h-7 items-center rounded-md border"
               >
                 <input type="hidden" name="sku" value={item.sku} />
@@ -88,8 +90,12 @@
                   <PlusIcon />
                 </SubmitButton>
               </form>
-              <!-- seam (P3-graph): affordance('removeItem', { sku }) marks this form -->
-              <form method="POST" action="?/removeItem" use:enhance={change.enhance}>
+              <form
+                method="POST"
+                action="?/removeItem"
+                use:enhance={change.enhance}
+                {...affordance('removeItem', { sku: item.sku })}
+              >
                 <input type="hidden" name="sku" value={item.sku} />
                 <SubmitButton pending={change.pending} variant="ghost" class="text-muted-foreground">
                   Remove

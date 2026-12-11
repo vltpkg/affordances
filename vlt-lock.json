@@ -1444,6 +1444,7 @@
     "workspace~apps+sveltekit-example zod": "dev ^4.6.7 ~npm~zod@4.6.7",
     "workspace~apps+sveltekit-example @affordances/example-store": "dev workspace:* workspace~packages+example-store",
     "workspace~apps+sveltekit-example @affordances/md": "dev workspace:* workspace~packages+md",
+    "workspace~apps+sveltekit-example @affordances/svelte": "dev workspace:* workspace~packages+svelte",
     "workspace~apps+sveltekit-example @affordances/sveltekit": "dev workspace:* workspace~packages+sveltekit",
     "workspace~apps+sveltekit-example @affordances/ui": "dev workspace:* workspace~packages+ui",
     "workspace~apps+tanstack-start-example @tailwindcss/vite": "dev ^4.3.5 ~npm~@tailwindcss+vite@4.3.5~peer.ece607439f4fd365",

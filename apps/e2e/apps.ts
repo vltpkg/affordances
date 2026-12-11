@@ -15,6 +15,8 @@ export type Feature =
   | 'ssr-search'
   // the example's Agent view: a switch that shows the page's graph in place of the page
   | 'agent-view'
+  // a person's controls are the framework's own form actions (native forms, with or without JS), not UI-mode calls
+  | 'form-actions'
 
 export type App = {
   // the workspace directory, from the repo root
@@ -53,7 +55,7 @@ export const apps: Record<string, App> = {
   sveltekit: {
     dir: 'apps/sveltekit-example',
     port: 4412,
-    features: ['md', 'members', 'ssr-search'],
+    features: ['md', 'members', 'ssr-search', 'graph', 'ui', 'webmcp', 'form-actions'],
     onDemand: ['/', '/products/heavyweight-tee', '/cart'],
     prerendered: ['/pages/about'],
   },
