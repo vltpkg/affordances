@@ -7,6 +7,9 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   devServer: { port: 3006 },
   css: ['~/assets/css/main.css'],
+  // the one prerendered page, so md reads both page kinds; every other page renders per request. nitro doesn't follow
+  // its links, so the footer's links to a shop's own pages, which the demo doesn't build, aren't fetched
+  routeRules: { '/pages/about': { prerender: true } },
   // vue 3.5's compiler doesn't know <search> as an html element, and a tag it can't resolve is dropped from the
   // production server render without a warning; this keeps it an element, as react and svelte render it
   vue: { compilerOptions: { isCustomElement: (tag) => tag === 'search' } },
