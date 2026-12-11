@@ -6,8 +6,12 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   devServer: { port: 3006 },
-  // each page's markdown at its own url (/cart.md, or Accept: text/markdown), its Link, and a prerendered page's twin
-  modules: [['@affordances/md/nuxt', { site: 'http://localhost:3006' }]],
+  // each page's markdown at its own url (/cart.md, or Accept: text/markdown), its Link, and a prerendered page's twin;
+  // then each page's graph (its <page>.state.server.ts and <page>.actions.server.ts) at its own url
+  modules: [
+    ['@affordances/md/nuxt', { site: 'http://localhost:3006' }],
+    ['@affordances/nuxt', { name: 'Acme Store' }],
+  ],
   css: ['~/assets/css/main.css'],
   // the one prerendered page, so md reads both page kinds; every other page renders per request. nitro doesn't follow
   // its links, so the footer's links to a shop's own pages, which the demo doesn't build, aren't fetched

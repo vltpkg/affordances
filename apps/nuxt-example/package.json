@@ -12,6 +12,7 @@
   "dependencies": {
     "@affordances/example-store": "workspace:*",
     "@affordances/md": "workspace:*",
+    "@affordances/nuxt": "workspace:*",
     "@affordances/ui": "workspace:*",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",

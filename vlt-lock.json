@@ -1747,6 +1747,7 @@
     "workspace~apps+nuxt-example zod": "prod ^4.6.7 ~npm~zod@4.6.7",
     "workspace~apps+nuxt-example @affordances/example-store": "prod workspace:* workspace~packages+example-store",
     "workspace~apps+nuxt-example @affordances/md": "prod workspace:* workspace~packages+md",
+    "workspace~apps+nuxt-example @affordances/nuxt": "prod workspace:* workspace~packages+nuxt",
     "workspace~apps+nuxt-example @affordances/ui": "prod workspace:* workspace~packages+ui",
     "workspace~apps+sveltekit-example @fontsource-variable/geist-mono": "dev ^5.3.1 ~npm~@fontsource-variable+geist-mono@5.3.1",
     "workspace~apps+sveltekit-example @fontsource-variable/geist": "dev ^5.3.1 ~npm~@fontsource-variable+geist@5.3.1",
