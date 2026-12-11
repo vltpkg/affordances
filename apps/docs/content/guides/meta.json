@@ -1,3 +1,13 @@
 {
-  "pages": ["index", "nextjs", "tanstack-start", "astro", "react", "mcp", "lint", "security"]
+  "pages": [
+    "index",
+    "nextjs",
+    "tanstack-start",
+    "astro",
+    "sveltekit",
+    "react",
+    "mcp",
+    "lint",
+    "security"
+  ]
 }

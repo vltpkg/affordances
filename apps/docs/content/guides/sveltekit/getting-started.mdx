@@ -1,0 +1,83 @@
+---
+title: Getting started
+description: Add md to an existing SvelteKit app, mark up a page for agents, and see what prerendered pages can and can't do.
+---
+
+You need a SvelteKit 3 app with Svelte 5, on Node (`adapter-node`) or Cloudflare Workers (`adapter-cloudflare`). The steps below add md, which serves every page as Markdown. The page graph comes [later](#the-page-graph).
+
+## 1. Install
+
+<Install pkgs="@affordances/md" />
+
+## 2. Add the Vite plugin
+
+```ts title="vite.config.ts"
+import { md } from '@affordances/md/sveltekit/vite'
+import { sveltekit } from '@sveltejs/kit/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [sveltekit(), md()],
+})
+```
+
+## 3. Put md's handle first
+
+```ts title="src/hooks.server.ts"
+import { mdHandle } from '@affordances/md/sveltekit'
+import { sequence } from '@sveltejs/kit/hooks'
+
+export const handle = sequence(mdHandle(), yourHandle)
+```
+
+First, because SvelteKit matches `/blog/post.md` to `/blog/[slug]` with `slug` set to `post.md`. With md first, no handle of yours sees a twin's URL.
+
+md renders a twin with `event.fetch`, in process, so your whole `handle` runs again for it, with the caller's cookie and authorization. A page you gate is gated for its Markdown too, with one exception:
+
+**Don't skip checks when `event.isSubRequest` is true.** `event.fetch` sets it on the page's render, so a handle that skips its checks for sub-requests skips them for twins too, and a gated page's Markdown is open. Gate on the request itself: its cookie, its authorization.
+
+## 4. Mark up a page
+
+md finds a page's content on its own. [Markers](/docs/plugins/md/markers) make it exact. On SvelteKit, they're components from `@affordances/md/svelte`:
+
+```svelte title="src/routes/products/[slug]/+page.svelte"
+<script lang="ts">
+  import { AgentText } from '@affordances/md/svelte'
+
+  let { data } = $props()
+</script>
+
+<AgentText md={data.product.variants.map((v) => v.sku).join(', ')}>
+  {#each data.product.variants as v}<span>{v.sku}</span>{/each}
+</AgentText>
+```
+
+The Markdown says `TEE-S, TEE-M`, while people still see the swatches.
+
+## 5. Check it
+
+Build and start the app, then ask for a page's twin:
+
+```bash
+curl localhost:3000/cart.md
+curl -H 'Accept: text/markdown' localhost:3000/cart
+```
+
+## Prerendered pages
+
+A page with `export const prerender = true` is a file the host serves without running your app, so its twin is a file too, written at build:
+
+- **With `prerender.crawl` on** (SvelteKit's default), the crawler follows each page's `<link rel="alternate">` to its twin, md answers, and SvelteKit writes the twin beside the page.
+- **With `prerender.crawl: false`,** list each prerendered page's twin in `prerender.entries`, such as `entries: ['*', '/pages/about.md']`. md can't add them itself.
+- **No `Accept: text/markdown` and no `Link` header:** the host serves the HTML before any code runs. Agents use the `.md` URL, which the `<link>` in the page's head names.
+- **The build's view of the page:** the page and its twin are rendered once, at build, with no visitor. Anything in them that depends on who's asking is baked as the build saw it, such as a header's cart count, which reads zero. Render a page on demand if that matters, or keep per-visitor parts out of it.
+
+## The page graph
+
+**Coming.** The page graph will give each page's state and actions to agents at its URL, and register them as WebMCP tools in the browser through `@affordances/svelte`, as [`@affordances/tanstack-start`](/docs/guides/tanstack-start) does with React. This section will show how to add it to the same app. Until then, md works on its own.
+
+## Next
+
+- [md on SvelteKit](/docs/plugins/md/sveltekit): the llms files, the options, and `mdHandle`'s.
+- [Markers](/docs/plugins/md/markers): all five, and what each does to the Markdown.
+- [Conversion](/docs/plugins/md/conversion): what md keeps and drops from a page.
