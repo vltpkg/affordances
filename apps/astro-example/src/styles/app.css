@@ -12,3 +12,8 @@
   --font-geist-mono: 'Geist Mono Variable', ui-monospace, monospace;
   --font-geist-pixel: 'Geist Pixel', monospace;
 }
+
+/* Agent view (src/islands/agent-view.tsx): the page is hidden, not unmounted, while the graph shows */
+[data-agent-view] .agent-view-page {
+  display: none;
+}

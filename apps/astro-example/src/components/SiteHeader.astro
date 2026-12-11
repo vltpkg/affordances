@@ -1,5 +1,6 @@
 ---
 import { SearchIcon, ShoppingBagIcon, UserRoundIcon } from 'lucide-react'
+import { AgentViewToggle } from '@/islands/agent-view'
 import { CartCount } from '@/islands/cart-count'
 import { CategoriesMenu } from '@/islands/categories-menu'
 import type { Category } from '@/lib/content'
@@ -34,7 +35,7 @@ const icon = `inline-flex h-8 items-center gap-1 rounded-md px-2 text-muted-fore
         <SearchIcon aria-hidden className="size-4" />
         <span class="sr-only">Search</span>
       </a>
-      {/* seam (P2-graph): <AgentViewToggle /> (the Agent view switch) sits here */}
+      <AgentViewToggle client:load />
       <a href="/account/orders" class={icon}>
         <UserRoundIcon aria-hidden className="size-4" />
         <span class="sr-only">Account</span>

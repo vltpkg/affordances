@@ -2,6 +2,7 @@
 import { cartCount } from '@affordances/example-store/store'
 import SiteFooter from '@/components/SiteFooter.astro'
 import SiteHeader from '@/components/SiteHeader.astro'
+import { AgentView } from '@/islands/agent-view'
 import { ConfirmDialog } from '@/islands/confirm-dialog'
 import { loadCategories } from '@/lib/content'
 import { getSessionId } from '@/lib/session'
@@ -26,6 +27,13 @@ const count = Astro.isPrerendered ? null : cartCount(getSessionId(Astro.cookies)
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title ? `${title} · Acme Store` : 'Acme Store'}</title>
     <meta name="description" content={description} />
+    {/* the Agent view switch, before paint, so the page doesn't flash (src/islands/agent-view.tsx) */}
+    <script is:inline>
+      try {
+        if (sessionStorage.getItem('affordances-agent-view') === '1')
+          document.documentElement.setAttribute('data-agent-view', '')
+      } catch {}
+    </script>
     {/* apps/example's ThemeProvider (next-themes) sets data-theme from the system before paint; this does the same */}
     <script is:inline>
       const scheme = matchMedia('(prefers-color-scheme: dark)')
@@ -38,8 +46,9 @@ const count = Astro.isPrerendered ? null : cartCount(getSessionId(Astro.cookies)
   <body class="text-body flex min-h-full flex-col">
     <SiteHeader categories={categories} count={count} />
     <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">
-      {/* seam (P2-graph): <AgentFrame> wraps the page, swapping it for its graph in Agent view */}
-      <slot />
+      {/* the page, or in Agent view the graph an agent gets at this url: the css below hides the page */}
+      <div class="agent-view-page"><slot /></div>
+      <AgentView client:load />
     </main>
     <SiteFooter categories={categories} />
     <ConfirmDialog client:load />
