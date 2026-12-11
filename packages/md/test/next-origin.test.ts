@@ -106,3 +106,27 @@ test("on vercel the request's url is the site's, for links and fetches", async (
   expect(new Set(fetchedAt.map((url) => url.origin))).toEqual(new Set([asked]))
   expect(warn).not.toHaveBeenCalled()
 })
+
+test('a request whose path starts with //host never makes md link to that host or fetch from it', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.stubEnv('AFFORDANCES_ORIGIN', 'https://shop.example')
+  vi.stubEnv('AFFORDANCES_MD_ORIGIN', 'http://internal-next:3000')
+  for (const poisoned of [
+    '//evil.example',
+    '///evil.example',
+    '/.//evil.example',
+    '//evil.example:8080',
+  ])
+    for (const [handler, at] of [
+      [createMdHandler(), '/api/affordances/md/cart'],
+      [createLlmsTxtHandler(), '/llms.txt'],
+      [createLlmsFullHandler(), '/llms-full.txt'],
+    ] as const) {
+      fetchedAt.length = 0
+      const answer = await handler(new Request(`${asked}${poisoned}${at}`))
+      const text = await answer.text()
+      expect(text).not.toContain('evil.example')
+      expect(answer.headers.get('link') ?? '').not.toContain('evil.example')
+      for (const url of fetchedAt) expect(url.origin).toBe('http://internal-next:3000')
+    }
+})

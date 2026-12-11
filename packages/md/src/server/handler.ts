@@ -15,7 +15,7 @@ import {
   TITLE_SEPARATORS,
   yaml,
 } from '../convert/index.ts'
-import { mdPath } from '../path.ts'
+import { mdPath, onOrigin } from '../path.ts'
 import { publicCacheControl } from './cache.ts'
 import { once } from './patterns.ts'
 import {
@@ -109,7 +109,7 @@ export type MdAdapter = {
 // a page's response through the adapter's render, or fetch: at the fetch origin, when one was given, whatever origin the
 // url names (the one md's links name)
 const renderOf = (adapter: MdAdapter & { origin?: string }, url: URL, init: RequestInit) => {
-  const at = adapter.origin ? new URL(url.pathname + url.search, adapter.origin) : url
+  const at = adapter.origin ? onOrigin(adapter.origin, url.pathname + url.search) : url
   return adapter.render ? adapter.render(at, init) : fetch(at, init)
 }
 const readerOf = (adapter: MdAdapter) => adapter.reader ?? plainReader
@@ -306,7 +306,7 @@ const unreached = (
   const dev = process.env.NODE_ENV !== 'production'
   const cause = dev ? ` (${String(error)})` : ''
   if (dev) {
-    const at = fetchedFrom ? new URL(target.pathname + target.search, fetchedFrom) : target
+    const at = fetchedFrom ? onOrigin(fetchedFrom, target.pathname + target.search) : target
     console.warn(
       `[affordances-md] couldn't reach ${at.href} to convert it (${String(error)}). Check AFFORDANCES_MD_ORIGIN or the handler's origin option.`,
     )
@@ -1477,7 +1477,7 @@ const sited = <O extends MdAdapter & { origin?: string }>(
     const origin = fetchOrigin(request, options)
     const base = site === undefined ? url.origin : (site ?? NO_ORIGIN)
     // the adapter's own request (md's NextRequest on next), as the handler gets it
-    const linked = requestOf(options, new URL(url.pathname + url.search, base), {
+    const linked = requestOf(options, onOrigin(base, url.pathname + url.search), {
       method: request.method,
       headers: request.headers,
       signal: request.signal,
