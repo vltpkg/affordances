@@ -19,7 +19,7 @@ import {
   plainReader,
 } from '../server/handler.ts'
 import { hasTwin, linkFor, type MdRoutes, negotiate, pageRoute } from '../server/rules.ts'
-import { mdPath } from '../path.ts'
+import { mdPath, onOrigin } from '../path.ts'
 import { appRoutes } from './routes.ts'
 
 let routes: MdRoutes | undefined
@@ -117,7 +117,9 @@ const relativeAnswer = async (
   answer: (request: Request) => Promise<Response>,
 ) => {
   const url = new URL(request.url)
-  const response = await answer(new Request(new URL(url.pathname + url.search, NO_ORIGIN), request))
+  const response = await answer(
+    new Request(onOrigin(NO_ORIGIN, url.pathname + url.search), request),
+  )
   if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response
   const headers = new Headers(response.headers)
   headers.delete('content-length')
@@ -142,7 +144,7 @@ const served = async (request: Request, answer: (request: Request) => Promise<Re
     return relativeAnswer(request, answer)
   }
   const own = configured()
-  if (own) return answer(new Request(new URL(url.pathname + url.search, own), request))
+  if (own) return answer(new Request(onOrigin(own, url.pathname + url.search), request))
   if (dev || process.env.ORIGIN || hostRouted()) return answer(request)
   warn(
     "[@affordances/md] markdown links relative to the site, since its url is only the Host each request names: set ORIGIN (adapter-node), AFFORDANCES_ORIGIN, or paths.origin in vite.config's sveltekit() to name it.",
