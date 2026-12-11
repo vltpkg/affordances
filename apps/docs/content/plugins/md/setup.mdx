@@ -60,6 +60,8 @@ md never builds them from the request elsewhere. `next start` builds a request's
 
 **The fetch** goes to `AFFORDANCES_MD_ORIGIN` or the handler's `origin` option, else to Next's own host over `http:`. On Vercel it's the request's own URL. `next start` builds that host from its own hostname and port, never from the `Host` header, so a caller can't point the fetch at another server, and a forged `X-Forwarded-Proto` can't make it `https:`. With `experimental.trustHostHeader` off Vercel, or a custom server, `Host` decides it: behind a proxy of your own that passes `Host` through, set `AFFORDANCES_MD_ORIGIN` to the URL the server reaches itself at, such as `http://localhost:3000`.
 
+`next start` gives md a request URL on `localhost:<port>` whatever address it binds. So when it binds another address (`next start -H 10.0.0.5`, or `HOSTNAME`), nothing answers on `localhost` and every twin is a `502`: set `AFFORDANCES_MD_ORIGIN` to the address it binds, `http://10.0.0.5:3000`.
+
 ## Routing
 
 The config only adds rewrites and headers, so nothing runs per request until an agent asks:
