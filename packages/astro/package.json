@@ -1,0 +1,44 @@
+{
+  "name": "@affordances/astro",
+  "version": "0.5.2",
+  "private": true,
+  "description": "Affordances for Astro: the page graph and agent actions at each page's own URL",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vltpkg/affordances.git",
+    "directory": "packages/astro"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./middleware": {
+      "types": "./dist/middleware.d.ts",
+      "default": "./dist/middleware.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit && astro-check",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@affordances/core": "workspace:*",
+    "@affordances/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "astro": "^7.5.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "astro": ">=7.5"
+  }
+}
