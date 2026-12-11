@@ -155,7 +155,7 @@ Mark each form with `affordance()`, for agents that read the DOM: `<form method=
 
 A control with no form, such as a newsletter signup in the footer, calls its action from the browser with `getAffordances().call(name, input, { via: 'ui' })`. That needs JavaScript. UI mode runs only actions declared `ui: true`, and only from the site's own pages; anything else gets agent rules.
 
-The site's own origin comes from `affordancesHandle({ origin })`, then `AFFORDANCES_ORIGIN`, then the `paths.origin` you give `sveltekit()`, then the request's URL. On `adapter-node`, the request's URL uses `ORIGIN` when it's set, and the Host header otherwise, so set `ORIGIN` (or an origin above) in production. A preview deploy's URL changes with each deploy: `affordancesHandle({ origin: false })` ignores `AFFORDANCES_ORIGIN` and `paths.origin` there.
+The site's own origin comes from `affordancesHandle({ origin })`, then `AFFORDANCES_ORIGIN`, then the `paths.origin` you give `sveltekit()`, then `adapter-node`'s `ORIGIN`, then the request's URL. A configured origin is compared with a call's `Origin` header only, so a page reached under another host name gets agent rules. Without one, the request's URL comes from the Host header, so set `ORIGIN` (or an origin above) in production. A preview deploy's URL changes with each deploy: `affordancesHandle({ origin: false })` ignores `AFFORDANCES_ORIGIN` and `paths.origin` there.
 
 ### Check it
 
