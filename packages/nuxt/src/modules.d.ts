@@ -13,7 +13,7 @@ declare module 'nitropack/runtime' {
 }
 // nuxt's own composables, as much of them as usePageState uses
 declare module '#app' {
-  export const useRoute: () => { path: string }
+  export const useRoute: () => { path: string; fullPath: string }
   export const useFetch: <T>(
     url: () => string,
     options: { headers: Record<string, string>; key: () => string; watch?: unknown[] },

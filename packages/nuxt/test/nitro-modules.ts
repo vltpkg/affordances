@@ -21,3 +21,19 @@ export const setNitro = (given: {
   Object.assign(build, given.build)
   config.public = given.siteUrl ? { siteUrl: given.siteUrl } : {}
 }
+
+// nuxt's composables, as much as usePageState uses: the route a test sets, and what useFetch and refreshNuxtData got
+export const route = { path: '/', fullPath: '/' }
+export const fetches: { url: string; key: string; headers: Record<string, string> }[] = []
+export const refreshed: (string | string[] | undefined)[] = []
+export const useRoute = () => route
+export const useFetch = (
+  url: () => string,
+  options: { headers: Record<string, string>; key: () => string },
+) => {
+  fetches.push({ url: url(), key: options.key(), headers: options.headers })
+  return {}
+}
+export const refreshNuxtData = async (key?: string | string[]) => {
+  refreshed.push(key)
+}

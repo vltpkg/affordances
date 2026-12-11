@@ -53,6 +53,7 @@ type Nuxt = {
     serverHandlers: { handler: string; middleware?: boolean }[]
     routeRules?: Record<string, RouteRule>
     build: { transpile: (string | RegExp)[] }
+    runtimeConfig: { public?: Record<string, unknown> }
     vite: { plugins?: unknown[] }
   }
   hook(name: 'pages:extend', run: (pages: NuxtPage[]) => void): void
@@ -93,6 +94,12 @@ export const checkPrerendered = (routes: Iterable<string>, pages: GraphPage[]) =
   }
 }
 
+// runtimeConfig.public.siteUrl, declared (empty) where the app didn't, so NUXT_PUBLIC_SITE_URL sets it as the server runs
+export const declareSiteUrl = (runtimeConfig: { public?: Record<string, unknown> }) => {
+  runtimeConfig.public ??= {}
+  runtimeConfig.public.siteUrl ??= ''
+}
+
 export type AffordancesModule = ((options: AffordancesModuleOptions, nuxt: Nuxt) => void) & {
   getMeta: () => { name: string; configKey: string }
 }
@@ -106,6 +113,9 @@ const affordances: AffordancesModule = Object.assign(
       ...(origin !== undefined && { origin }),
       ...(allowedOrigins && { allowedOrigins }),
     }
+    // nuxt reads NUXT_PUBLIC_SITE_URL only into a key the config declares: declared here, empty unless the app or the
+    // site-config convention sets it, so the variable alone names the site
+    declareSiteUrl(nuxt.options.runtimeConfig)
     nuxt.hook('pages:extend', (scanned) => {
       withoutGraphFiles(scanned)
     })

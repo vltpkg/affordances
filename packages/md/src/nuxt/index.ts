@@ -44,6 +44,7 @@ type Nuxt = {
     serverHandlers: { handler: string; middleware?: boolean }[]
     routeRules?: Record<string, RouteRule>
     nitro: NitroConfig
+    runtimeConfig: { public?: Record<string, unknown> }
   }
   hook(name: 'pages:resolved', run: (pages: NuxtPage[]) => void): void
   hook(name: 'nitro:config', run: (config: NitroConfig) => void): void
@@ -86,6 +87,10 @@ const md: MdModule = Object.assign(
       site,
     })
     const routes = (given = pages): MdRoutes => ({ ...build(), pages: given })
+    // nuxt reads NUXT_PUBLIC_SITE_URL only into a key the config declares: declared here, empty unless the app sets it,
+    // so the variable alone names the site md's links use (as @affordances/nuxt does for its origin)
+    nuxt.options.runtimeConfig.public ??= {}
+    nuxt.options.runtimeConfig.public.siteUrl ??= ''
     // after the app's own server middleware, so a gate there runs first, for the page and its twin alike
     nuxt.options.serverHandlers.push({ middleware: true, handler: own('middleware') })
     nuxt.hook('pages:resolved', (resolved) => {

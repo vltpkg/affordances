@@ -273,3 +273,51 @@ test('ui mode: the option, AFFORDANCES_ORIGIN, then runtimeConfig.public.siteUrl
     server.close()
   }
 })
+
+test("runtimeConfig.public.siteUrl is declared, so NUXT_PUBLIC_SITE_URL sets it; an app's own value is kept", async () => {
+  const { declareSiteUrl } = await import('../src/index.ts')
+  const empty: { public?: Record<string, unknown> } = {}
+  declareSiteUrl(empty)
+  expect(empty).toEqual({ public: { siteUrl: '' } })
+  const own = { public: { siteUrl: 'https://shop.example', other: 1 } }
+  declareSiteUrl(own)
+  expect(own).toEqual({ public: { siteUrl: 'https://shop.example', other: 1 } })
+})
+
+test("usePageState fetches the page's own url with its query, without the hash, keyed by it; refreshPageState by the same key", async () => {
+  const nuxt = await import('./nitro-modules.ts')
+  const { refreshPageState, usePageState } = await import('../src/page-state.ts')
+  Object.assign(nuxt.route, { path: '/search', fullPath: '/search?q=tee#results' })
+  usePageState()
+  Object.assign(nuxt.route, { path: '/search', fullPath: '/search?q=mug' })
+  usePageState()
+  expect(nuxt.fetches).toEqual([
+    { url: '/search?q=tee', key: 'affordances:/search?q=tee', headers: { accept: MEDIA_TYPE } },
+    { url: '/search?q=mug', key: 'affordances:/search?q=mug', headers: { accept: MEDIA_TYPE } },
+  ])
+  await refreshPageState('/search?q=tee#x')
+  await refreshPageState()
+  expect(nuxt.refreshed).toEqual(['affordances:/search?q=tee', undefined])
+})
+
+test("context() outside a request says so; under nitro's stand-in for AsyncLocalStorage it names node compatibility", async () => {
+  vi.resetModules()
+  const runtime = await import('../src/runtime.ts')
+  expect(() => runtime.context()).toThrow(/only set while @affordances\/nuxt's middleware answers/)
+  // what unenv's stand-in for node:async_hooks gives a cloudflare build without node compatibility
+  vi.doMock('node:async_hooks', () => ({
+    AsyncLocalStorage: class {
+      __unenv__ = true
+      getStore() {
+        return undefined
+      }
+      run<T>(_: unknown, fn: () => T) {
+        return fn()
+      }
+    },
+  }))
+  vi.resetModules()
+  const standIn = await import('../src/runtime.ts')
+  expect(() => standIn.context()).toThrow(/nodeCompat: true.*nodejs_compat.*2026-08-04/)
+  vi.doUnmock('node:async_hooks')
+})

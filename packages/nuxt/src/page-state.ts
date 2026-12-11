@@ -4,19 +4,21 @@
 import { refreshNuxtData, useFetch, useRoute } from '#app'
 
 const MEDIA_TYPE = 'application/vnd.affordances+json'
-const keyOf = (path: string) => `affordances:${path}`
+const keyOf = (url: string) => `affordances:${url}`
+// the page's url, its query too (a search page's state reads ?q=), without the hash, which never reaches the server
+const pageUrl = (fullPath: string) => fullPath.split('#')[0]!
 
 // the page's entities, by name (cart, product, …), as its state file returns them
 export const usePageState = <
   Entities extends Record<string, unknown> = Record<string, unknown>,
 >() => {
   const route = useRoute()
-  return useFetch<{ entities: Entities }>(() => route.path, {
+  return useFetch<{ entities: Entities }>(() => pageUrl(route.fullPath), {
     headers: { accept: MEDIA_TYPE },
-    key: () => keyOf(route.path),
+    key: () => keyOf(pageUrl(route.fullPath)),
   })
 }
 
-// after an action: the page's state again (the provider's onDelta)
-export const refreshPageState = (path?: string) =>
-  refreshNuxtData(path === undefined ? undefined : keyOf(path))
+// after an action: the page's state again (the provider's onDelta); every page's, or one page's by its url (with its query)
+export const refreshPageState = (url?: string) =>
+  refreshNuxtData(url === undefined ? undefined : keyOf(pageUrl(url)))

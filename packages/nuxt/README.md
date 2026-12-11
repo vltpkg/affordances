@@ -16,3 +16,7 @@ A page's graph is the `<page>.state.server.ts` and `<page>.actions.server.ts` be
 server only: the module keeps them out of Nuxt's routes, and the build fails if client code imports one. A page reads
 its state with `usePageState()`, and an action's `run` reaches the request's h3 event through `context()`. The page
 must render on demand.
+
+On Cloudflare Workers, `context()` needs Node.js compatibility at build time: `nitro: { cloudflare: { nodeCompat: true } }`
+in `nuxt.config`, a wrangler config with the `nodejs_compat` flag, or a compatibility date from 2026-08-04. Without it,
+Nitro builds in a stand-in that keeps no request across an `await`, and `context()` says so.

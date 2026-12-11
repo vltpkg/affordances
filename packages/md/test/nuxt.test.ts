@@ -57,6 +57,7 @@ const nuxt = (
       serverHandlers: [] as { handler: string; middleware?: boolean }[],
       routeRules,
       nitro: {},
+      runtimeConfig: {} as { public?: Record<string, unknown> },
     },
     hook: (name: string, run: (...args: never[]) => void) => hooks.set(name, run),
   }
@@ -71,6 +72,8 @@ test("md's module: its middleware after the app's, md bundled, the build module,
     '/blog/**': { prerender: true },
   })
   md({ exclude: ['/admin'] }, given as never)
+  // runtimeConfig.public.siteUrl declared, so NUXT_PUBLIC_SITE_URL sets it as the server runs
+  expect(given.options.runtimeConfig).toEqual({ public: { siteUrl: '' } })
   expect(given.options.serverHandlers).toEqual([
     { middleware: true, handler: expect.stringMatching(/\/nuxt-middleware\.js$/) },
   ])
