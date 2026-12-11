@@ -92,7 +92,8 @@ export const requestOf = (event: H3Event) => {
 export const asHandler = <F extends (event: H3Event) => unknown>(handler: F) =>
   Object.assign(handler, { __is_handler__: true as const })
 
-type LocalFetch = (path: string, init?: RequestInit) => Promise<Response>
+// nitro's in-process fetch for a path on the app (nitroApp.localFetch), which md renders pages through
+export type LocalFetch = (path: string, init?: RequestInit) => Promise<Response>
 let localFetch: LocalFetch | undefined
 // md's nitro plugin hands over nitroApp.localFetch when the server starts
 export const useLocalFetch = (fetch: LocalFetch) => {
@@ -150,7 +151,7 @@ const relativeIf = async (request: Request, answer: Response) => {
 }
 
 // nuxt's render:response, as much of it as md reads and changes
-type Rendered = { body?: unknown; headers?: Record<string, string> }
+export type Rendered = { body?: unknown; headers?: Record<string, string> }
 // a page's html gets its Link, Vary: Accept, and a <link rel="alternate"> in its head; a prerendered page gets the
 // <link> as it's written, and its Link from the route rule the module gives it
 export const withTwin = (rendered: Rendered, event: H3Event) => {

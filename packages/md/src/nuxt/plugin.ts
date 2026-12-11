@@ -3,7 +3,7 @@
 import { type H3Event, useLocalFetch, withTwin } from './server.ts'
 
 // the slice of nitro's app md uses
-type NitroApp = {
+export type NitroApp = {
   localFetch: (path: string, init?: RequestInit) => Promise<Response>
   hooks: {
     hook: (

@@ -8,6 +8,8 @@ import { mdPath } from '../path.ts'
 import { checkAliases, scanPublic, sourceRegex } from '../next/routes.ts'
 import { appHandlers, appPages, type Build, BUILD_MODULE, type NuxtPage } from './build.ts'
 
+export type { NuxtPage } from './build.ts'
+
 export type MdOptions = {
   // Link: </x.md>; rel="alternate"; type="text/markdown" on each page, and a <link rel="alternate"> in every page's
   // head, so agents can find the markdown
@@ -24,20 +26,21 @@ export type MdOptions = {
 }
 
 // the slice of nuxt's module api md uses, so the package needs no nuxt of its own to type it
-type RouteRule = { prerender?: boolean; headers?: Record<string, string> }
-type NitroConfig = {
+export type RouteRule = { prerender?: boolean; headers?: Record<string, string> }
+export type NitroConfig = {
   externals?: { inline?: (string | RegExp)[] }
   virtual?: Record<string, string | (() => string)>
   plugins?: string[]
   prerender?: { routes?: string[] }
   routeRules?: Record<string, RouteRule>
 }
-type Nitro = {
+export type Nitro = {
   options: { handlers: { route?: string; middleware?: boolean }[] }
   scannedHandlers: { route?: string; middleware?: boolean }[]
   hooks: { hook: (name: 'prerender:routes', run: (routes: Set<string>) => void) => void }
 }
-type Nuxt = {
+// the slice of nuxt's module api md uses (its options and hooks), as its module receives it
+export type Nuxt = {
   options: {
     rootDir: string
     dir: { public: string }
