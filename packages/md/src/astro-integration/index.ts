@@ -51,7 +51,12 @@ type Hooks = {
 type DevServer = {
   moduleGraph: { getModuleById: (id: string) => unknown; invalidateModule: (module: never) => void }
 }
-export type MdIntegration = { name: string; hooks: Hooks }
+export type MdIntegration = {
+  name: string
+  // astro calls these, not an app, so the api docs leave them out
+  /** @hidden */
+  hooks: Hooks
+}
 
 const RESOLVED = `\0${BUILD_MODULE}`
 
