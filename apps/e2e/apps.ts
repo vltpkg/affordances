@@ -55,7 +55,16 @@ export const apps: Record<string, App> = {
   sveltekit: {
     dir: 'apps/sveltekit-example',
     port: 4412,
-    features: ['md', 'members', 'ssr-search', 'graph', 'ui', 'webmcp', 'form-actions'],
+    features: [
+      'md',
+      'members',
+      'ssr-search',
+      'graph',
+      'ui',
+      'webmcp',
+      'form-actions',
+      'agent-view',
+    ],
     onDemand: ['/', '/products/heavyweight-tee', '/cart'],
     prerendered: ['/pages/about'],
   },

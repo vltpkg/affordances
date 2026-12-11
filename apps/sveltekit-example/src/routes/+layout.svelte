@@ -5,6 +5,7 @@
   import { page } from '$app/state'
   import { AffordancesProvider } from '@affordances/svelte'
   import { AffordancesDevtools } from '@affordances/svelte/dev'
+  import AgentFrame from '#lib/components/AgentFrame.svelte'
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte'
   import SiteFooter from '#lib/components/SiteFooter.svelte'
   import SiteHeader from '#lib/components/SiteHeader.svelte'
@@ -42,8 +43,8 @@
 >
   <SiteHeader cartCount={data.cartCount} categories={data.categories} />
   <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">
-    <!-- seam (P3-ui, the Agent view commit): the Agent view frame wraps the page, swapping it for its graph -->
-    {@render children()}
+    <!-- the page, or in Agent view the graph an agent gets at this url -->
+    <AgentFrame>{@render children()}</AgentFrame>
   </main>
   <SiteFooter categories={data.categories} />
   {#if dev}<AffordancesDevtools />{/if}

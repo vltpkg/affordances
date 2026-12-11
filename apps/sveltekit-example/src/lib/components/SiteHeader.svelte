@@ -2,6 +2,7 @@
   import { SearchIcon, ShoppingBagIcon, UserRoundIcon } from '@lucide/svelte'
   import type { Category } from '#lib/server/content.ts'
   import { searchHref } from '#lib/search.ts'
+  import AgentViewToggle from './AgentViewToggle.svelte'
   import CategoriesMenu from './CategoriesMenu.svelte'
   import SearchForm from './SearchForm.svelte'
 
@@ -30,7 +31,7 @@
         <SearchIcon aria-hidden="true" class="size-4" />
         <span class="sr-only">Search</span>
       </a>
-      <!-- seam (P3-graph): the Agent view switch sits here -->
+      <AgentViewToggle />
       <a href="/account/orders" class={icon}>
         <UserRoundIcon aria-hidden="true" class="size-4" />
         <span class="sr-only">Account</span>
