@@ -1,4 +1,12 @@
-import { defineComponent, h, type SlotsType, type VNodeChild } from 'vue'
+import {
+  defineComponent,
+  h,
+  toValue,
+  type MaybeRefOrGetter,
+  type SlotsType,
+  type VNodeChild,
+} from 'vue'
+import { pageMarkdown, type PageMarkdown, type PageMarkdownOptions } from '../client.ts'
 
 // md's markers for vue: each renders the element md/react's does, the same attributes in the same order. render
 // functions, not templates: a template's <affordances-md> needs vue's isCustomElement, and without it the production
@@ -66,3 +74,26 @@ export const AgentSlot = defineComponent({
     () =>
       marker('slot', { 'data-name': props.name }, slots.default?.()),
 })
+
+export { mdPath, OPEN_IN_MAX, openInHrefs, type PageMarkdownOptions } from '../client.ts'
+
+// a page's markdown twin, for a Copy Page button: @affordances/md/client's pageMarkdown, kept for the current path.
+// the path may be a ref or a getter, read on each call; a failed fetch drops the loader, so the retry fetches again
+export const usePageMarkdown = (
+  path: MaybeRefOrGetter<string>,
+  options: PageMarkdownOptions = {},
+): PageMarkdown => {
+  let cached: { path: string; page: PageMarkdown } | null = null
+  const load = (): Promise<string> => {
+    const current = toValue(path)
+    if (cached?.path !== current) cached = { path: current, page: pageMarkdown(current, options) }
+    const held = cached
+    return held.page.load().catch((error: unknown) => {
+      if (cached === held) cached = null
+      throw error
+    })
+  }
+  // the click reports a failure; a failed preload has nobody to tell
+  const preload = () => void load().catch(() => {})
+  return { load, preload }
+}
