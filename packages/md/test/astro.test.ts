@@ -281,7 +281,7 @@ test("on demand: a page's html gets its Link and Vary; excluded pages, astro's o
 })
 
 test("under astro dev, a prerendered page isn't in the pipeline, so its twin's page comes from the dev server", async () => {
-  vi.stubEnv('NODE_ENV', 'development')
+  vi.stubEnv('DEV', true)
   const fetched: string[] = []
   vi.stubGlobal('fetch', async (url: URL) => {
     fetched.push(new URL(url).pathname)
@@ -293,6 +293,21 @@ test("under astro dev, a prerendered page isn't in the pipeline, so its twin's p
   const twin = await onRequest({ request: new Request(`${site}/about.md`) }, async () => html())
   expect(await twin.text()).toContain('# About us')
   expect(fetched).toEqual(['/about'])
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+test('in a production build there is no dev-server fallback: a prerendered page missing from the pipeline is a 404', async () => {
+  vi.stubEnv('DEV', false)
+  const fetched: string[] = []
+  vi.stubGlobal('fetch', async (url: URL) => {
+    fetched.push(new URL(url).pathname)
+    return new Response('', { status: 200 })
+  })
+  const { onRequest } = await middleware()
+  const twin = await onRequest({ request: new Request(`${site}/about.md`) }, async () => html())
+  expect(twin.status).toBe(404)
+  expect(fetched).toEqual([])
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })

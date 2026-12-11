@@ -30,7 +30,8 @@ export const astroReader: OutputReader = {
 // there it's fetched from the dev server, which renders every page
 const render = async (url: URL, init: RequestInit) => {
   const response = await astro(new FetchState(new Request(url, init)))
-  if (response.status !== 404 || process.env.NODE_ENV === 'production') return response
+  // import.meta.env.DEV is vite's, replaced at build: a production server has no fallback at all
+  if (response.status !== 404 || !import.meta.env.DEV) return response
   const route = pageRoute(routes, url.pathname, { strict: false })?.route
   if (!route || !prerendered.has(route)) return response
   void response.body?.cancel().catch(() => {})
