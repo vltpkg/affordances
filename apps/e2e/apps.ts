@@ -21,6 +21,9 @@ export type App = {
   // pages rendered per request, and pages prerendered at build (a prerendered page has no Accept or Link)
   onDemand: string[]
   prerendered: string[]
+  // the origin the app configured as its own, where md's llms files use it (written at build, they can't know the
+  // serving port). without one, every absolute link in them must be on the origin the suite serves the app on
+  canonicalOrigin?: string
 }
 
 export const apps: Record<string, App> = {

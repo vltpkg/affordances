@@ -69,6 +69,22 @@ test.describe('md', () => {
   })
 })
 
+test('every absolute link in llms.txt and llms-full.txt is on the expected origin', async ({
+  request,
+  baseURL,
+}) => {
+  test.skip(!has('md'), 'md is not on this app yet')
+  // the origin the suite serves the app on (a non-default host and port, so a default can't pass by accident), or the
+  // one the app configured as its own
+  const expected = app().canonicalOrigin ?? new URL(baseURL!).origin
+  for (const file of ['/llms.txt', '/llms-full.txt']) {
+    const text = await (await request.get(file)).text()
+    const origins = [...text.matchAll(/https?:\/\/[^\s)\]>"'<]+/g)].map((m) => new URL(m[0]).origin)
+    expect(origins.length, `${file} has absolute links`).toBeGreaterThan(0)
+    expect([...new Set(origins)], file).toEqual([expected])
+  }
+})
+
 test.describe('a gated page', () => {
   test.skip(!has('members'), 'no members page on this app yet')
 
