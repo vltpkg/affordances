@@ -81,10 +81,13 @@ export const sign = defineAction({
   input: z.object({ name: z.string().min(1), message: z.string().max(280) }),
   state: guestbook,
   expose: 'public',
+  ui: true,
   effects: ['entries'],
   run: (input) => entries.add(input),
 })
 ```
+
+`ui: true` lets your own page's controls call `sign` in [UI mode](#ui-mode). Declare it on exactly the actions your UI calls, and leave it off the rest: an action your page never calls shouldn't be reachable under a server action's rules.
 
 The `-` prefix is TanStack Router's ignore prefix, so the router never takes these files for routes. A dynamic route's files keep its name: `products/$slug.tsx` has `products/-$slug.state.ts`.
 
@@ -146,6 +149,8 @@ const Guestbook = () => {
 ## UI mode
 
 A call with `{ via: 'ui' }` asks for UI mode: the rules a Next.js server action runs under. The action runs whether or not it has `expose`, and its guard, `confirm` and rate limit don't apply. Input is still validated, and `run` gets the session from your `auth`.
+
+**Only actions declared `ui: true` get UI mode.** The default is `false`. An action without it, called with `{ via: 'ui' }`, runs under the agent rules, exactly as an agent's call would. So declare `ui: true` on the actions your controls call, and only those.
 
 **Only the site's own pages get UI mode.** The endpoint admits a call that the browser marks `Sec-Fetch-Site: same-origin`, or, from a browser that doesn't send that header, one whose `Origin` is the site's own. Anything else runs under the agent rules: a call from another site, a `same-site` page, `Origin: null`, or a call with neither header. It isn't refused for asking. The response's `x-affordances-via` header says which mode ran. In development, the client warns once when a call from your controls ran under the agent rules.
 

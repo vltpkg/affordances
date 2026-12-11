@@ -7,7 +7,7 @@ description: "@affordances/tanstack-start makes a TanStack Start app agent-opera
 
 - **Finds them.** A Vite plugin reads the route tree TanStack Router generates, finds those files beside each route, and writes a manifest of every route's state and actions.
 - **Answers agents at the page's URL.** A request middleware in `src/start.ts` answers a page's graph and its action calls at the same URL a person visits, and `/.well-known/affordances.json`.
-- **Runs your own controls in UI mode.** Your page's buttons call actions through `@affordances/react` with `{ via: 'ui' }`. The endpoint runs a same-origin call from your own page under a Next.js server action's rules. There are no separate server functions to write.
+- **Runs your own controls in UI mode.** Your page's buttons call the actions you declare `ui: true` through `@affordances/react`, with `{ via: 'ui' }`. The endpoint runs a same-origin call from your own page under a Next.js server action's rules. There are no separate server functions to write.
 
 ## Entry points
 

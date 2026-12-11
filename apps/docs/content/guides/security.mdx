@@ -25,6 +25,7 @@ On Next.js, server actions protect themselves with an Origin check, but Affordan
 
 Outside Next.js, your own controls call actions through the same endpoint, asking for UI mode with the `x-affordances-via: ui` header. UI mode runs an action under a server action's rules: no `expose`, guard, `confirm` or rate limit. So the endpoint grants it only to the site's own pages, and the header alone never does:
 
+- **Declared:** only an action with `ui: true` can run in UI mode. The default is `false`, and an undeclared action called with the header runs under the agent rules. Declare it on exactly the actions your own controls call.
 - **Admitted:** a call the browser marks `Sec-Fetch-Site: same-origin`, or, without that header, one whose `Origin` is the site's own.
 - **Configured origin:** where you set the site's public origin (on TanStack Start, `origin` or `AFFORDANCES_ORIGIN`), `Origin` must be sent and match it.
 - **Never admitted:** `allowedOrigins`, `Sec-Fetch-Site: same-site` or `cross-site`, `Origin: null`, or a call with neither header. These run under the agent rules instead, with every check above.
