@@ -7,6 +7,7 @@ import { astro, FetchState } from 'astro/fetch'
 import { build } from 'virtual:affordances-md/astro'
 import { createMdHandler, type OutputReader, plainReader } from '../server/handler.ts'
 import { linkFor, type MdRoutes, negotiate, pageRoute } from '../server/rules.ts'
+import { onOrigin } from '../path.ts'
 
 export const routes: MdRoutes = {
   pages: build.pages,
@@ -73,7 +74,7 @@ export const served = async (request: Request, answer: (request: Request) => Pro
   if (url.host === request.headers.get('host')) return answer(request)
   const env = process.env.AFFORDANCES_ORIGIN
   const own = env ? new URL(env).origin : build.site
-  if (own) return answer(new Request(new URL(url.pathname + url.search, own), request))
+  if (own) return answer(new Request(onOrigin(own, url.pathname + url.search), request))
   const response = await answer(request)
   if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response
   const headers = new Headers(response.headers)
