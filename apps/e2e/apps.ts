@@ -73,7 +73,7 @@ export const apps: Record<string, App> = {
   nuxt: {
     dir: 'apps/nuxt-example',
     port: 4413,
-    features: ['md', 'members', 'ssr-search', 'graph', 'ui', 'webmcp', 'storefront'],
+    features: ['md', 'members', 'ssr-search', 'graph', 'ui', 'webmcp', 'storefront', 'agent-view'],
     onDemand: ['/', '/products/heavyweight-tee', '/cart'],
     prerendered: ['/pages/about'],
     // md's module option site, in nuxt.config: build-time output (the prerendered twins) may name it

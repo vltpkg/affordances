@@ -29,7 +29,7 @@ const icon = `inline-flex h-8 items-center gap-1 rounded-md px-2 text-muted-fore
           <SearchIcon aria-hidden="true" class="size-4" />
           <span class="sr-only">Search</span>
         </NuxtLink>
-        <!-- seam (P4-graph): the Agent view switch sits here -->
+        <AgentViewToggle />
         <NuxtLink to="/account/orders" :class="icon">
           <UserRoundIcon aria-hidden="true" class="size-4" />
           <span class="sr-only">Account</span>
