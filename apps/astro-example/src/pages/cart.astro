@@ -1,4 +1,7 @@
 ---
+// per-session, so rendered on demand: its markdown twin renders with the caller's cookie
+export const prerender = false
+
 import { Cart } from '@/islands/cart'
 import Base from '@/layouts/Base.astro'
 ---
