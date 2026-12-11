@@ -362,3 +362,18 @@ test("md({ site })'s plugin: its origin only, and whether vite serves or builds"
   plugin.configResolved({ root, publicDir: false, command: 'serve' })
   expect(plugin.load(id)).toContain('"dev":true')
 })
+
+test('a twin asked at //host/x with Accept, or //host/x.md, never names that host, with a site configured', async () => {
+  vi.stubEnv('AFFORDANCES_ORIGIN', 'https://shop.example')
+  setBuild(route(undefined, {}, Object.values(store().children!)), { dev: false })
+  const fetch = withMd(app)
+  for (const [requested, headers] of [
+    ['//evil.example/cart', { accept: 'text/markdown' }],
+    ['//evil.example/cart.md', {}],
+    ['/.//evil.example/cart', { accept: 'text/markdown' }],
+  ] as const) {
+    const answer = await fetch(new Request(`${site}${requested}`, { headers }))
+    expect((await answer.text()) + (answer.headers.get('link') ?? '')).not.toContain('evil.example')
+  }
+  vi.unstubAllEnvs()
+})

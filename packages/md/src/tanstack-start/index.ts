@@ -16,6 +16,7 @@ import {
 } from '../server/handler.ts'
 import { linkFor, type MdRoutes, negotiate } from '../server/rules.ts'
 import { type RouteNode, treeRoutes } from './routes.ts'
+import { onOrigin } from '../path.ts'
 
 // the route tree and md()'s options, imported on the first request: the tree imports the app's routes, and its
 // llms.txt route imports this module, so a static import would run that route before this module had its handlers
@@ -67,7 +68,7 @@ let unwrapped = false
 const adapter = (render: (request: Request) => Promise<Response>, origin: string): MdAdapter => ({
   routes,
   reader: tanstackReader,
-  render: (url, init) => render(new Request(new URL(url.pathname + url.search, origin), init)),
+  render: (url, init) => render(new Request(onOrigin(origin, url.pathname + url.search), init)),
 })
 
 // the origin md's links name: md({ site }), then AFFORDANCES_ORIGIN; else the request's own (undefined) where
@@ -104,7 +105,7 @@ const served = async (
   const own = linkOrigin()
   if (!own) return answer(request, url.origin)
   const response = await answer(
-    new Request(new URL(url.pathname + url.search, own), request),
+    new Request(onOrigin(own, url.pathname + url.search), request),
     url.origin,
   )
   if (own !== NO_ORIGIN) return response
