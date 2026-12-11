@@ -307,7 +307,7 @@ test("md()'s plugin, under vite dev: a .md url that isn't a file in public/ goes
 // a production server's request, sent with a Host of an attacker's: on node, start's request url is built from it
 const poisoned = (at: string) =>
   new Request(`http://evil.example${at}`, { headers: { host: 'evil.example' } })
-test("in production, md's links name md({ origin }), then AFFORDANCES_ORIGIN, and never a poisoned Host", async () => {
+test("in production, md's links name md({ site }), then AFFORDANCES_ORIGIN, and never a poisoned Host", async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const tree = route(undefined, {}, Object.values(store().children!))
   // nothing configured: links relative to the site, said once; the pages render at the request's own origin
@@ -326,15 +326,15 @@ test("in production, md's links name md({ origin }), then AFFORDANCES_ORIGIN, an
   expect(full).not.toContain('evil.example')
   expect(full).not.toContain('no-origin.invalid')
   expect(
-    warn.mock.calls.filter(([m]) => String(m).includes("md({ origin: 'https://shop.example' })")),
+    warn.mock.calls.filter(([m]) => String(m).includes("md({ site: 'https://shop.example' })")),
   ).toHaveLength(1)
-  // md({ origin }) first, then AFFORDANCES_ORIGIN
+  // md({ site }) first, then AFFORDANCES_ORIGIN
   for (const [given, env, own] of [
     ['https://shop.example/base', 'https://public.example', 'https://shop.example'],
     [undefined, 'https://public.example', 'https://public.example'],
   ] as const) {
     vi.stubEnv('AFFORDANCES_ORIGIN', env)
-    setBuild(tree, { dev: false, ...(given && { origin: new URL(given).origin }) })
+    setBuild(tree, { dev: false, ...(given && { site: new URL(given).origin }) })
     calls = []
     const configured = withMd(app)
     const twinText = await (await configured(poisoned('/cart.md'))).text()
@@ -353,12 +353,12 @@ test("in production, md's links name md({ origin }), then AFFORDANCES_ORIGIN, an
   )
 })
 
-test("md({ origin })'s plugin: its origin only, and whether vite serves or builds", () => {
+test("md({ site })'s plugin: its origin only, and whether vite serves or builds", () => {
   const root = project()
-  const plugin = md({ origin: 'https://shop.example/base/' })
+  const plugin = md({ site: 'https://shop.example/base/' })
   plugin.configResolved({ root, publicDir: false, command: 'build' })
   const id = plugin.resolveId('virtual:affordances-md/tanstack-start')!
-  expect(plugin.load(id)).toContain('"origin":"https://shop.example","dev":false')
+  expect(plugin.load(id)).toContain('"site":"https://shop.example","dev":false')
   plugin.configResolved({ root, publicDir: false, command: 'serve' })
   expect(plugin.load(id)).toContain('"dev":true')
 })

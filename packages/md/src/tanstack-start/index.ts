@@ -70,7 +70,7 @@ const adapter = (render: (request: Request) => Promise<Response>, origin: string
   render: (url, init) => render(new Request(new URL(url.pathname + url.search, origin), init)),
 })
 
-// the origin md's links name: md({ origin }), then AFFORDANCES_ORIGIN; else the request's own (undefined) where
+// the origin md's links name: md({ site }), then AFFORDANCES_ORIGIN; else the request's own (undefined) where
 // something besides its Host made it, a platform that routes only the site's own hostnames to the app (cloudflare's
 // workers) or vite dev (its allowedHosts check); else none, and the links are relative to the site
 const NO_ORIGIN = 'https://no-origin.invalid'
@@ -79,7 +79,7 @@ const hostRouted = () =>
   'Cloudflare-Workers'
 const linkOrigin = () => {
   const { build } = loaded!
-  if (build.origin) return build.origin
+  if (build.site) return build.site
   const env = process.env.AFFORDANCES_ORIGIN
   if (env) return new URL(env).origin
   return build.dev || hostRouted() ? undefined : NO_ORIGIN
@@ -111,7 +111,7 @@ const served = async (
   if (!warned) {
     warned = true
     console.warn(
-      "[@affordances/md] markdown links relative to the site, since its url is only the Host each request names: set md({ origin: 'https://shop.example' }) in vite.config.ts, or AFFORDANCES_ORIGIN, to name it.",
+      "[@affordances/md] markdown links relative to the site, since its url is only the Host each request names: set md({ site: 'https://shop.example' }) in vite.config.ts, or AFFORDANCES_ORIGIN, to name it.",
     )
   }
   if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response

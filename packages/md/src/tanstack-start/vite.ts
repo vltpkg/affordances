@@ -17,7 +17,7 @@ export type MdOptions = {
   exclude?: string[]
   // the site's public origin, which md's links name (https://shop.example): before AFFORDANCES_ORIGIN. on node a
   // request's url comes from its Host header, which md never links from
-  origin?: string
+  site?: string
   // the route tree TanStack Router generates, from the project root: tsr.config.json's generatedRouteTree, or
   // src/routeTree.gen.ts
   routeTree?: string
@@ -78,7 +78,7 @@ export const md = ({
   aliases = {},
   exclude = [],
   routeTree,
-  origin,
+  site,
 }: MdOptions = {}): MdPlugin => {
   // a source the rules can't read throws here, when vite loads its config, not on the first request
   for (const source of [...literalMd, ...exclude]) sourceRegex(source)
@@ -97,7 +97,7 @@ export const md = ({
         aliases: Object.entries(aliases),
         exclude,
         link,
-        ...(origin && { origin: new URL(origin).origin }),
+        ...(site && { site: new URL(site).origin }),
         dev: command === 'serve',
       }
       source = [
