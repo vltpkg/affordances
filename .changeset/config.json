@@ -11,6 +11,7 @@
       "@affordances/next",
       "@affordances/mcp",
       "@affordances/lint",
+      "@affordances/svelte",
       "@affordances/md"
     ]
   ],
