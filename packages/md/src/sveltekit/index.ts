@@ -49,9 +49,9 @@ export const sveltekitReader: OutputReader = {
 }
 
 // the parts of kit's RequestEvent md uses
-type Event = { request: Request; url: URL; fetch: typeof fetch }
+export type Event = { request: Request; url: URL; fetch: typeof fetch }
 // generic over kit's own RequestEvent, so kit's resolve, which takes the whole event, fits
-type Resolve<E extends Event> = (
+export type Resolve<E extends Event> = (
   event: E,
   options?: { transformPageChunk?: (input: { html: string; done: boolean }) => string | undefined },
 ) => Response | Promise<Response>

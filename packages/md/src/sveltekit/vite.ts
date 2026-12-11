@@ -19,7 +19,7 @@ export type MdOptions = {
 }
 
 // the slice of vite's plugin api md() uses, so the package needs no vite of its own to type it
-type Config = { root: string; define?: Record<string, unknown> }
+export type Config = { root: string; define?: Record<string, unknown> }
 export type MdPlugin = {
   name: string
   config: () => { ssr: { noExternal: string[] } }
