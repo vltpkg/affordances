@@ -68,10 +68,17 @@ let localFetch: LocalFetch | undefined
 export const useLocalFetch = (fetch: LocalFetch) => {
   localFetch = fetch
 }
+let twins: ((request: Request) => Promise<Response>) | undefined
 // a page in process: localFetch runs the app for a path, and goes over the network for anything else, so md only ever
-// gives it the url's path
-const render = async (url: URL, init: RequestInit) => {
+// gives it the url's path. a twin's url (llms.txt asks for each page's) md answers itself, at the url it was asked
+// for: through localFetch it would be a request nitro makes, for http://localhost, and its links would name that
+const render = async (url: URL, init: RequestInit): Promise<Response> => {
   if (!localFetch) throw new Error("@affordances/md: md's nitro plugin hasn't run")
+  const request = new Request(url, init)
+  if (negotiate(routes(), request, nuxtReader.passthrough) !== undefined) {
+    twins ??= createMdHandler({ routes, reader: nuxtReader, render })
+    return twins(request)
+  }
   return localFetch(url.pathname + url.search, init)
 }
 

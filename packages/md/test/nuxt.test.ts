@@ -130,11 +130,12 @@ beforeEach(() => {
     handlers: ['/llms.txt', '/llms-full.txt', '/api/cart'],
     exclude: ['/admin'],
   })
-  // nitro's runs the app's middleware, md's among them, then the page
+  // nitro's runs the app's middleware, md's among them, then the page, for a request it makes itself: no Host of the
+  // caller's, over plain http, so its url is http://localhost/<path>
   const middleware = mdMiddleware()
   useLocalFetch(async (where, init) => {
     const headers = new Headers(init?.headers)
-    const answered = await middleware(event(where, Object.fromEntries(headers)))
+    const answered = await middleware({ method: 'GET', path: where, headers })
     if (answered) return answered
     fetched.push({ path: where, headers })
     const { pathname } = new URL(where, site)
@@ -243,4 +244,11 @@ test("a page nitro prerenders is read at the site's url, given one, so its twin'
   // a request that isn't nitro's prerender keeps its own host
   const live = await (await mdMiddleware()(event('/cart.md')))!.text()
   expect(live).toContain('url: "https://shop.test/cart"')
+})
+
+test("llms-full.txt's links name the site the caller asked for, never the in-process fetch's localhost", async () => {
+  const full = await (await createLlmsFullHandler()(event('/llms-full.txt'))).text()
+  const links = [...full.matchAll(/\]\((https?:\/\/[^/)]+)/g)].map(([, origin]) => origin)
+  expect(links.length).toBeGreaterThan(0)
+  expect(new Set(links)).toEqual(new Set(['https://shop.test']))
 })
