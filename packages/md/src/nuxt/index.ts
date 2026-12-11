@@ -121,7 +121,7 @@ const md: MdModule = Object.assign(
         for (const twin of twins) prerendered.add(twin)
         if (twins.length && !site)
           console.warn(
-            "[@affordances/md] the twins of prerendered pages link to localhost: give md's module the site's url ({ site: 'https://shop.example' }).",
+            "[@affordances/md] the twins of prerendered pages link relative to the site, since it has no url: give md's module the site's url ({ site: 'https://shop.example' }).",
           )
       })
     })

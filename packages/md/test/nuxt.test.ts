@@ -252,3 +252,20 @@ test("llms-full.txt's links name the site the caller asked for, never the in-pro
   expect(links.length).toBeGreaterThan(0)
   expect(new Set(links)).toEqual(new Set(['https://shop.test']))
 })
+
+test('a twin nitro prerenders for a site with no url links relative to the site, never the build host', async () => {
+  setBuild({ pages: ['/pages/about', '/cart'] })
+  const twin = (await mdMiddleware()(
+    event('/pages/about.md', { host: 'localhost', 'x-nitro-prerender': '/pages/about.md' }),
+  ))!
+  const text = await twin.text()
+  expect(text).toContain('url: "/pages/about"')
+  expect(text).toContain('[Cart](/cart.md)')
+  expect(text).not.toMatch(
+    /localhost|127\.0\.0\.1|sveltekit-prerender|no-origin\.invalid|https?:\/\//,
+  )
+  // a request that isn't nitro's prerender keeps its own host
+  expect(await (await mdMiddleware()(event('/cart.md')))!.text()).toContain(
+    'url: "https://shop.test/cart"',
+  )
+})

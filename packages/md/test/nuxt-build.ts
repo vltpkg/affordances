@@ -20,6 +20,7 @@ export const setBuild = (given: Partial<Build>) => {
     aliases: [],
     exclude: [],
     link: true,
+    site: undefined,
     ...given,
   })
 }

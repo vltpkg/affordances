@@ -27,6 +27,10 @@ export const routes = (): MdRoutes => ({
   exclude: build.exclude,
 })
 
+// the origin a prerendered twin is written at when the module has no site: reserved, so nothing on a page names it,
+// and taken out of the twin afterwards
+const NO_ORIGIN = 'https://no-origin.invalid'
+
 // nuxt's own requests (its client's /_nuxt/ files, error page, islands and payloads) are never a page
 const internal = /^\/(?:_nuxt\/|__nuxt|_payload\.json$)|\/_payload\.json$/
 export const nuxtReader: OutputReader = {
@@ -45,10 +49,11 @@ export type H3Event = {
 }
 // the event's request, as h3's toWebRequest makes it: its own when nitro made the event from one (workerd), else from
 // its path and headers. the method and headers are all md reads: it answers GET and HEAD, which have no body. a
-// request nitro makes to prerender a page is for the site's url, when the module was given it
+// request nitro makes to prerender a page is for the site's url, when the module was given it; without one, for an
+// origin md takes out of the twin it writes (the prerender's is localhost, which names no site)
 export const requestOf = (event: H3Event) => {
-  if (build.site && event.headers.has('x-nitro-prerender'))
-    return new Request(new URL(event.path, build.site), {
+  if (event.headers.has('x-nitro-prerender'))
+    return new Request(new URL(event.path, build.site ?? NO_ORIGIN), {
       method: event.method,
       headers: event.headers,
     })
@@ -85,12 +90,28 @@ const render = async (url: URL, init: RequestInit): Promise<Response> => {
 let handler: ((request: Request) => Promise<Response>) | undefined
 // the middleware the module adds: a page's markdown at the page's own url (/x.md, or /x asked for with Accept:
 // text/markdown), and nothing for any other request, which goes on to the app
+// a file's text without an origin: its links relative to the site, and llms.txt's heading, which names the host when
+// given no title, naming none
+const relative = (text: string, origin: string) =>
+  text
+    .split(`${origin}/`)
+    .join('/')
+    .replace(
+      new RegExp(`^# ${new URL(origin).host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm'),
+      '# This site',
+    )
 export const mdMiddleware = (options: MdHandlerOptions = {}) =>
-  asHandler((event: H3Event) => {
+  asHandler(async (event: H3Event) => {
     const request = requestOf(event)
     if (negotiate(routes(), request, nuxtReader.passthrough) === undefined) return undefined
     handler ??= createMdHandler({ ...options, routes, reader: nuxtReader, render })
-    return handler(request)
+    const answer = await handler(request)
+    if (!request.url.startsWith(NO_ORIGIN)) return answer
+    // a twin nitro prerenders for a site with no url: its links relative to the site, never the build's localhost
+    const headers = new Headers(answer.headers)
+    headers.delete('content-length')
+    const text = relative(await answer.text(), NO_ORIGIN)
+    return new Response(text, { status: answer.status, statusText: answer.statusText, headers })
   })
 
 // nuxt's render:response, as much of it as md reads and changes
