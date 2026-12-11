@@ -74,6 +74,8 @@ export const apps: Record<string, App> = {
     features: ['md', 'members', 'ssr-search'],
     onDemand: ['/', '/products/heavyweight-tee', '/cart'],
     prerendered: ['/pages/about'],
+    // md's module option site, in nuxt.config: build-time output (the prerendered twins) may name it
+    configuredOrigin: 'http://localhost:3006',
   },
 }
 
