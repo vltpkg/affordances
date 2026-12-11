@@ -1,0 +1,88 @@
+---
+title: SvelteKit
+description: Add md to a SvelteKit app with a Vite plugin and one handle.
+---
+
+md works on SvelteKit 3 (tested with 3.5), on Node (`adapter-node`) and on Cloudflare Workers (`adapter-cloudflare`). Each page gets its Markdown twin, `/cart.md`, with the same [conversion](/docs/plugins/md/conversion) as on Next.js.
+
+## Setup
+
+Add `md()` to your Vite config, beside `sveltekit()`:
+
+```ts title="vite.config.ts"
+import { md } from '@affordances/md/sveltekit/vite'
+import { sveltekit } from '@sveltejs/kit/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [sveltekit({/* … */}), md()],
+})
+```
+
+Then put `mdHandle()` first in your `handle`:
+
+```ts title="src/hooks.server.ts"
+import { mdHandle } from '@affordances/md/sveltekit'
+import { sequence } from '@sveltejs/kit/hooks'
+
+export const handle = sequence(mdHandle(), yourHandle)
+```
+
+It goes first because SvelteKit matches `/blog/post.md` to `/blog/[slug]` with `slug` set to `post.md`. With md first, no handle of yours sees a twin's URL.
+
+## Pages rendered on demand
+
+- **Twins at the page's own URL:** `mdHandle` answers `/cart.md`, or `/cart` requested with `Accept: text/markdown`.
+- **Its HTML** gets `Link: </cart.md>; rel="alternate"; type="text/markdown"` and `Vary: Accept`, plus a `<link rel="alternate" type="text/markdown">` in its head.
+- **Rendering:** md renders the page with `event.fetch`, in process. That runs your whole `handle` sequence again, with the caller's cookie and authorization, so a page gated in a handle, or by a load's `redirect()` or `error()`, is gated for its Markdown too. There's no self-fetch over the network and no token.
+- **SvelteKit's own requests** (`/_app/…`) are never md's.
+
+**A gate that checks `isSubRequest` leaves twins open.** `event.fetch` sets `event.isSubRequest` on the page's render. A handle of yours that skips its
+checks when `event.isSubRequest` is true skips them for twins too, so a gated page's Markdown
+would be open. Gate on the request itself (its cookie, its authorization), not on whether it's a
+sub-request.
+
+## Prerendered pages
+
+A prerendered page is a file the host serves without running your app, so its twin is a file too, written at build:
+
+- **With `prerender.crawl` on** (SvelteKit's default), the crawler follows each page's `<link rel="alternate">` to its twin, md answers, and SvelteKit writes the twin beside the page.
+- **With `prerender.crawl: false`,** list each prerendered page's twin in `prerender.entries`: `entries: ['*', '/pages/about.md']`. md can't add entries itself; SvelteKit has no API for another plugin to change its options.
+- **No `Accept` or `Link` header:** a prerendered URL can't answer `Accept: text/markdown`, since the host serves the HTML before any code runs, and it has no `Link` header. Use its `.md` URL. The `<link>` in its head is there.
+- **No network:** after the build, SvelteKit's `event.fetch` would go over the network for a prerendered page, so md never asks it to. A URL no route matches is a 404 from md, for the same reason.
+
+## llms.txt and llms-full.txt
+
+Each is a `+server.ts` that calls md's handler:
+
+```ts title="src/routes/llms.txt/+server.ts"
+import { createLlmsTxtHandler } from '@affordances/md/sveltekit'
+
+export const GET = createLlmsTxtHandler({ summary: 'Studio goods in small runs.' })
+```
+
+```ts title="src/routes/llms-full.txt/+server.ts"
+import { createLlmsFullHandler } from '@affordances/md/sveltekit'
+
+export const GET = createLlmsFullHandler()
+```
+
+They take the options in [llms.txt](/docs/plugins/md/llms), and render each page in process. Choose how they run by which kind of page your site has more of:
+
+- **On demand (the default):** every page SvelteKit renders on demand comes with its text. A prerendered page is linked without its text.
+- **Prerendered** (`export const prerender = true`): every prerendered page comes with its text, and pages rendered on demand are linked without theirs. Set `prerender.origin` so their links name your site, not SvelteKit's placeholder origin.
+
+## Options
+
+`md()` takes the options it takes on Next.js:
+
+- `link`, `true` by default: the `Link` header, and the `<link>` in each page's head.
+- `exclude`: URLs md leaves alone, as on [Next.js](/docs/plugins/md/setup#pages-md-leaves-alone). An excluded page has no twin (`.md` and `Accept: text/markdown` get what they'd get without md), no `Link`, no `<link>`, and no entry in either llms file.
+- `literalMd` and `aliases`: as on [Next.js](/docs/plugins/md/setup#pages-whose-url-ends-in-md).
+- `assets`: SvelteKit's static directory, if it isn't `static`.
+
+`mdHandle()` takes the handler's options (`timeout`, `maxBytes`, `headers`, `append`, `linkTwins`). A source md can't read throws when Vite loads the config.
+
+## Not yet on SvelteKit
+
+- **`markdown.ts`:** a route's own [`markdown.ts`](/docs/plugins/md/markdown-file) is Next.js only for now.
