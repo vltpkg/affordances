@@ -377,3 +377,16 @@ test('a twin asked at //host/x with Accept, or //host/x.md, never names that hos
   }
   vi.unstubAllEnvs()
 })
+
+test('a markdown request at //, /// or //?a is answered, never a thrown 500', async () => {
+  vi.stubEnv('AFFORDANCES_ORIGIN', 'https://shop.example')
+  setBuild(route(undefined, {}, Object.values(store().children!)), { dev: false })
+  const fetch = withMd(app)
+  for (const at of ['//', '///', '//?a=1']) {
+    const answer = await fetch(
+      new Request(`${site}${at}`, { headers: { accept: 'text/markdown' } }),
+    )
+    expect([at, answer.status < 500]).toEqual([at, true])
+  }
+  vi.unstubAllEnvs()
+})
