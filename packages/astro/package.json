@@ -26,6 +26,10 @@
     "./well-known": {
       "types": "./dist/well-known.d.ts",
       "default": "./dist/well-known.js"
+    },
+    "./integration": {
+      "types": "./dist/integration.d.ts",
+      "default": "./dist/integration.js"
     }
   },
   "scripts": {

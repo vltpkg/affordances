@@ -1,4 +1,4 @@
-import { affordances } from '@affordances/astro'
+import { affordances } from '@affordances/astro/integration'
 import { md } from '@affordances/md/astro'
 import node from '@astrojs/node'
 import react from '@astrojs/react'

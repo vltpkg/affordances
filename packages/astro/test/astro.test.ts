@@ -5,7 +5,7 @@ import { MEDIA_TYPE } from '@affordances/protocol'
 import { afterEach, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { type AstroRoute, CodegenError, generate, nextRoute, scan } from '../src/build.ts'
-import { affordances } from '../src/index.ts'
+import { affordances } from '../src/integration.ts'
 import { originOf } from '../src/origin.ts'
 
 afterEach(() => {

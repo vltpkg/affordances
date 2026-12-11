@@ -5,7 +5,7 @@ buttons calling the same actions in UI mode.
 
 ```js
 // astro.config.mjs
-import { affordances } from '@affordances/astro'
+import { affordances } from '@affordances/astro/integration'
 
 export default defineConfig({ integrations: [affordances({ name: 'Acme Store' })] })
 ```
