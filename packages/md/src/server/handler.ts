@@ -402,6 +402,8 @@ const fail = (status: number, message: string, personal = false) =>
 // origin, and the caller's credentials (or the headers option) never go there
 const pageUrl = (request: Request, path: string) => {
   const base = new URL(new URL(request.url).origin)
+  // a path that names no url at all (//, ///, //?a: a host left empty) is no page on this site either
+  if (!URL.canParse(path, base)) return undefined
   const url = new URL(path, base)
   return url.origin === base.origin ? url : undefined
 }

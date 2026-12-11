@@ -130,3 +130,18 @@ test('a request whose path starts with //host never makes md link to that host o
       for (const url of fetchedAt) expect(url.origin).toBe('http://internal-next:3000')
     }
 })
+
+test('a markdown request at //, /// or //?a is no page, answered, never a thrown 500', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  vi.stubEnv('AFFORDANCES_ORIGIN', 'https://shop.example')
+  for (const path of ['//', '///', '//?a=1'])
+    for (const [handler, at] of [
+      [createMdHandler(), `/api/affordances/md${path}`],
+      [createMdHandler(), path],
+    ] as const) {
+      const answer = await handler(
+        new Request(`${asked}${at}`, { headers: { accept: 'text/markdown' } }),
+      )
+      expect([at, answer.status < 500]).toEqual([at, true])
+    }
+})
