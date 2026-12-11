@@ -12,4 +12,4 @@ Add `@affordances/astro`, Affordances on Astro: `affordances()` in astro.config'
   That's `origin`, then `AFFORDANCES_ORIGIN`, then astro.config's `site`, else the request's URL. `origin: false`
   ignores `site`.
 - **`context()`** gives an action's `run` Astro's context, its cookies included, through AsyncLocalStorage
-  (`nodejs_compat` on Workers).
+  (on Workers, Node.js compatibility: the `nodejs_compat` flag, or a compatibility date from 2026-08-04).
