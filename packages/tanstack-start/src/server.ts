@@ -14,7 +14,12 @@ import {
 import { WELL_KNOWN_PATH } from '@affordances/protocol'
 import { isRedirect } from '@tanstack/react-router'
 
-export type AffordancesOptions = Omit<HandlerOptions, 'manifest' | 'basePath' | 'redirectFrom'> & {
+// ui mode is always on here: start has no server actions a library can use, so a page's own calls come to the
+// endpoint, and each action declares ui: true to be one of them
+export type AffordancesOptions = Omit<
+  HandlerOptions,
+  'manifest' | 'basePath' | 'redirectFrom' | 'ui'
+> & {
   // the app's manifest; defaults to the one the vite plugin generates
   manifest?: Manifest
 }
@@ -57,7 +62,13 @@ export const affordances = (options: AffordancesOptions = {}) => {
           "[affordances] no origin is set, so a page's own calls are checked against the url each request names. Set AFFORDANCES_ORIGIN to the site's public url (https://shop.example), or pass affordances({ origin }): it's needed behind a proxy that rewrites Host, and wanted on a server a private network can reach",
         )
       }
-      return createHandler({ redirectFrom, ...rest, manifest: app, ...(origin && { origin }) })
+      return createHandler({
+        redirectFrom,
+        ...rest,
+        manifest: app,
+        ui: true,
+        ...(origin && { origin }),
+      })
     }))
   // the manifest's routes, to tell whether a page url has a graph without loading it
   let routes: Promise<ReturnType<typeof compile>[]> | undefined

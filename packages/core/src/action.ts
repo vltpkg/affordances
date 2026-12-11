@@ -34,6 +34,9 @@ export type ActionConfig<
   state?: StateDef<State>
   // omitted: not reachable by agents
   expose?: Expose
+  // true: a page's own call can run it in the endpoint's ui mode, as a server action the page uses runs on next. off by
+  // default, so an action only agents call always meets its expose, guard, confirm and rate limit. never shown to agents
+  ui?: boolean
   // the human-readable precondition shown to agents, e.g. "The variant is in stock"
   requires?: string
   // `input` is undefined when the graph is built, so return true for it unless the action is unavailable regardless

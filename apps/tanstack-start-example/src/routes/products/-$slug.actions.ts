@@ -7,6 +7,8 @@ import product from './-$slug.state'
 
 export const addToCart = defineAction({
   name: 'addToCart',
+  // the page's own button calls it
+  ui: true,
   description:
     'Add a variant of this product to the cart, by SKU. Starts a session if there is none, so anonymous callers get a cart.',
   input: z.object({

@@ -171,6 +171,7 @@ const cart = defineState(({ ctx }) => ({ count: carts[ctx.session?.id ?? ''] ?? 
 const add = defineAction({
   name: 'add',
   description: 'Add one, a button only',
+  ui: true,
   input: z.object({}),
   run: (_, ctx) => {
     carts[ctx.session!.id] = (carts[ctx.session!.id] ?? 0) + 1

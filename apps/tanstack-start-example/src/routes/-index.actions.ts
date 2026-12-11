@@ -30,6 +30,7 @@ export const search = defineAction({
 // the footer's newsletter form: a person's own button, never an agent's (no expose), so it runs only in ui mode
 export const subscribeToNewsletter = defineAction({
   name: 'subscribe',
+  ui: true,
   description: 'Subscribe an email address to the newsletter. Records it; the demo sends no mail.',
   input: z.object({ email: z.email().max(254) }),
   effects: [],

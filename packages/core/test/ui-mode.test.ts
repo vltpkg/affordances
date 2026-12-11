@@ -28,6 +28,7 @@ const cart = defineState(({ ctx }) => ({
 const addToCart = defineAction({
   name: 'addToCart',
   description: 'Add an item',
+  ui: true,
   input: z.object({ item: z.string() }),
   run: ({ item }, ctx) => {
     seen.push(ctx)
@@ -39,12 +40,24 @@ const addToCart = defineAction({
 const placeOrder = defineAction({
   name: 'placeOrder',
   description: 'Place the order',
+  ui: true,
   input: z.object({}),
   expose: 'confirm',
   guard: () => 'Agents order on weekdays only',
   run: (_, ctx) => {
     seen.push(ctx)
     redirect('/orders')
+  },
+})
+// an agent's action only (not declared for the ui): its guard and rate limit always hold
+const restock = defineAction({
+  name: 'restock',
+  description: 'Restock, agents only',
+  input: z.object({}),
+  expose: 'session',
+  guard: () => 'Restocking is closed',
+  run: (_, ctx) => {
+    seen.push(ctx)
   },
 })
 const lookup = defineAction({
@@ -56,10 +69,14 @@ const lookup = defineAction({
 })
 
 const site = 'https://shop.test'
-const manifest = { routes: { '/cart': { state: cart, actions: [addToCart, placeOrder, lookup] } } }
+const manifest = {
+  routes: { '/cart': { state: cart, actions: [addToCart, placeOrder, restock, lookup] } },
+}
+// an adapter's handler, with ui mode on
 const make = (options: Partial<Parameters<typeof createHandler>[0]> = {}) =>
   createHandler({
     manifest,
+    ui: true,
     rateLimit: () => 60,
     allowedOrigins: ['https://partner.test'],
     ...options,
@@ -139,7 +156,7 @@ test('no enumeration: the graph and a ui delta never list an unexposed action', 
     { method: 'GET' },
   )
   const names = ((await graph.json()) as { actions: { name: string }[] }).actions.map((a) => a.name)
-  expect(names).toEqual(['placeOrder', 'lookup'])
+  expect(names).toEqual(['placeOrder', 'restock', 'lookup'])
   const body = JSON.stringify(await (await call(make(), add, sameOrigin)).json())
   expect(body).not.toContain('addToCart')
 })
@@ -339,4 +356,56 @@ test('an agent call is unchanged: the same answer, now saying via: agent', async
   expect(response.status).toBe(200)
   expect(response.headers.get('x-affordances-via')).toBe('agent')
   expect(await response.json()).toEqual({ ok: true, output: [] })
+})
+
+test('an action not declared for the ui gets agent rules under forged same-origin headers: its rate limit, then its guard', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const limited = await call(make(), { action: 'restock', input: {} }, sameOrigin)
+  expect(limited.status).toBe(429)
+  expect(limited.headers.get('x-affordances-via')).toBe('agent')
+  const guarded = await call(
+    make({ rateLimit: () => true }),
+    { action: 'restock', input: {} },
+    sameOrigin,
+  )
+  expect(guarded.status).toBe(409)
+  expect(await guarded.json()).toMatchObject({
+    error: { code: 'unavailable', message: 'Restocking is closed' },
+  })
+  expect(seen).toHaveLength(0)
+  expect(warn.mock.calls.map(([line]) => String(line))).toContain(
+    "[affordances] a call to restock asked for ui mode and runs under agent rules, since its action isn't declared for the UI",
+  )
+  // and a declared one, the same call, still runs in ui mode
+  expect((await call(make(), add, sameOrigin)).headers.get('x-affordances-via')).toBe('ui')
+})
+
+test("without the handler's ui option (next's endpoint), a marked call is an agent's, answered as before, with no header", async () => {
+  const handler = createHandler({ manifest, rateLimit: () => true })
+  for (const body of [add, { action: 'placeOrder', input: {} }, { action: 'lookup', input: {} }]) {
+    const marked = await call(handler, body, sameOrigin)
+    const plain = await call(handler, body, { 'sec-fetch-site': 'same-origin', origin: site })
+    expect({ status: marked.status, body: await marked.json() }).toEqual({
+      status: plain.status,
+      body: await plain.json(),
+    })
+    expect(marked.headers.get('x-affordances-via')).toBeNull()
+  }
+  expect(seen).toHaveLength(0)
+})
+
+test('the graph and the site index never say which actions are declared for the ui', async () => {
+  const graph = await (
+    await call(make(), undefined, { accept: MEDIA_TYPE }, { method: 'GET' })
+  ).json()
+  const index = await (
+    await call(
+      make(),
+      undefined,
+      {},
+      { url: `${site}/.well-known/affordances.json`, method: 'GET' },
+    )
+  ).json()
+  for (const json of [graph, index]) expect(JSON.stringify(json)).not.toMatch(/"ui"/)
+  expect(JSON.stringify(graph)).toContain('placeOrder')
 })

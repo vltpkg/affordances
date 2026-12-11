@@ -13,22 +13,23 @@ import { defineAction } from '@affordances/next'
 
 Returns a server action that also carries the action's metadata. Use the one from `createAffordances({ auth })` to share a session resolver.
 
-| Option        | Type                                           | Description                                                                                          |
-| ------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `name`        | `string`                                       | Required. Unique on the route and stable across releases. Must be a string literal.                  |
-| `description` | `string`                                       | Required. What the action does, written for an agent.                                                |
-| `input`       | `StandardSchemaV1`                             | Required. Validated on every call. Its JSON Schema becomes the descriptor's `input`.                 |
-| `run`         | `(input, ctx) => Output`                       | Required. Does the work. May be async, may throw `AffordancesError` or `redirect()`.                 |
-| `expose`      | `'public' \| 'session' \| 'confirm'`           | Who may call it as an agent. Omitted: agents can't reach it.                                         |
-| `state`       | `StateDef`                                     | The route's state, so `guard`, `summary`, and `effects` are typed against it.                        |
-| `requires`    | `string`                                       | The precondition in words, shown as the descriptor's `guard`.                                        |
-| `guard`       | `({ input, state, ctx }) => boolean \| string` | `true` to allow, a string with the reason to refuse. `input` is `undefined` when building the graph. |
-| `summary`     | `({ input, state }) => string`                 | What a `confirm` action will do, shown to the person before they approve.                            |
-| `message`     | `({ input, output }) => string`                | A sentence for the delta's `message`.                                                                |
-| `effects`     | `string[]`                                     | Entity keys the action changes. The delta's `changed` holds exactly these.                           |
-| `readOnly`    | `boolean`                                      | Marks the action as side-effect free, for agents and WebMCP's `readOnlyHint`.                        |
-| `output`      | `StandardSchemaV1`                             | Describes the return value as the descriptor's `output`.                                             |
-| `jsonSchema`  | `Record<string, unknown>`                      | The input's JSON Schema, for schema libraries without Standard JSON Schema.                          |
+| Option        | Type                                           | Description                                                                                                                                |
+| ------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `name`        | `string`                                       | Required. Unique on the route and stable across releases. Must be a string literal.                                                        |
+| `description` | `string`                                       | Required. What the action does, written for an agent.                                                                                      |
+| `input`       | `StandardSchemaV1`                             | Required. Validated on every call. Its JSON Schema becomes the descriptor's `input`.                                                       |
+| `run`         | `(input, ctx) => Output`                       | Required. Does the work. May be async, may throw `AffordancesError` or `redirect()`.                                                       |
+| `expose`      | `'public' \| 'session' \| 'confirm'`           | Who may call it as an agent. Omitted: agents can't reach it.                                                                               |
+| `ui`          | `boolean`                                      | `true`: a page's own call can run it in the endpoint's UI mode, on frameworks without server actions. Off by default. Agents never see it. |
+| `state`       | `StateDef`                                     | The route's state, so `guard`, `summary`, and `effects` are typed against it.                                                              |
+| `requires`    | `string`                                       | The precondition in words, shown as the descriptor's `guard`.                                                                              |
+| `guard`       | `({ input, state, ctx }) => boolean \| string` | `true` to allow, a string with the reason to refuse. `input` is `undefined` when building the graph.                                       |
+| `summary`     | `({ input, state }) => string`                 | What a `confirm` action will do, shown to the person before they approve.                                                                  |
+| `message`     | `({ input, output }) => string`                | A sentence for the delta's `message`.                                                                                                      |
+| `effects`     | `string[]`                                     | Entity keys the action changes. The delta's `changed` holds exactly these.                                                                 |
+| `readOnly`    | `boolean`                                      | Marks the action as side-effect free, for agents and WebMCP's `readOnlyHint`.                                                              |
+| `output`      | `StandardSchemaV1`                             | Describes the return value as the descriptor's `output`.                                                                                   |
+| `jsonSchema`  | `Record<string, unknown>`                      | The input's JSON Schema, for schema libraries without Standard JSON Schema.                                                                |
 
 ## defineState
 
@@ -60,17 +61,18 @@ import { createHandler } from '@affordances/core'
 import { createRouteHandler } from '@affordances/next/route'
 ```
 
-`createHandler` is the framework-agnostic handler: `(request: Request) => Promise<Response>`. `createRouteHandler(options)` wraps it for Next. It sets `basePath: '/api/affordances/graph'` and `redirectFrom` for Next's `redirect()`, and `manifest` defaults to the app's generated one. `GET` and `POST` from `@affordances/next/route` are `createRouteHandler()` with no options.
+`createHandler` is the framework-agnostic handler: `(request: Request) => Promise<Response>`. `createRouteHandler(options)` wraps it for Next. It sets `basePath: '/api/affordances/graph'` and `redirectFrom` for Next's `redirect()`, and `manifest` defaults to the app's generated one. `GET` and `POST` from `@affordances/next/route` are `createRouteHandler()` with no options. `createRouteHandler` doesn't take `origin` or `ui`: on Next, a page calls server actions, so the endpoint is for agents only.
 
-| Option           | Type                                               | Description                                                                                                                                                                    |
-| ---------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `manifest`       | `Manifest`                                         | Required. Route patterns mapped to their state and actions. `@affordances/next` generates it.                                                                                  |
-| `basePath`       | `string`                                           | Stripped from the request path before matching, such as `/api/affordances/graph`.                                                                                              |
-| `auth`           | `(request: Request) => Session \| null`            | Defaults to the `auth` the actions were defined with.                                                                                                                          |
-| `rateLimit`      | `({ request, action, session }) => true \| number` | `true` allows the call; a number of seconds answers `rate_limited` with `Retry-After`. May be async.                                                                           |
-| `allowedOrigins` | `string[]`                                         | Origins besides the site's own that may make cookie-authenticated agent calls. They never admit UI mode.                                                                       |
-| `origin`         | `string \| string[]`                               | The site's own origin, such as its public URL behind a proxy. A UI-mode call's `Origin` and a cookie call's `Origin` are compared with it instead of the request URL's origin. |
-| `redirectFrom`   | `(error: unknown) => string \| undefined`          | Reads the path from a framework's own redirect error.                                                                                                                          |
+| Option           | Type                                               | Description                                                                                                                                                                            |
+| ---------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest`       | `Manifest`                                         | Required. Route patterns mapped to their state and actions. `@affordances/next` generates it.                                                                                          |
+| `basePath`       | `string`                                           | Stripped from the request path before matching, such as `/api/affordances/graph`.                                                                                                      |
+| `auth`           | `(request: Request) => Session \| null`            | Defaults to the `auth` the actions were defined with.                                                                                                                                  |
+| `rateLimit`      | `({ request, action, session }) => true \| number` | `true` allows the call; a number of seconds answers `rate_limited` with `Retry-After`. May be async.                                                                                   |
+| `allowedOrigins` | `string[]`                                         | Origins besides the site's own that may make cookie-authenticated agent calls. They never admit UI mode.                                                                               |
+| `origin`         | `string \| string[]`                               | The site's own origin, such as its public URL behind a proxy. A UI-mode call's `Origin` and a cookie call's `Origin` are compared with it instead of the request URL's origin.         |
+| `ui`             | `boolean`                                          | `true` lets a page's own call (`x-affordances-via: ui`) to an action declared `ui: true` run in UI mode. Off by default. An adapter whose framework has no server actions turns it on. |
+| `redirectFrom`   | `(error: unknown) => string \| undefined`          | Reads the path from a framework's own redirect error.                                                                                                                                  |
 
 ## withAffordances
 

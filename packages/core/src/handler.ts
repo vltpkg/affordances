@@ -46,6 +46,9 @@ export type HandlerOptions = {
   // compared with it, never with the request's url, which a Host header can decide. without it, the request url's
   // origin
   origin?: string | string[]
+  // true: a page's own call (x-affordances-via: ui) to an action declared ui: true may run in ui mode. an adapter whose
+  // framework has no server actions turns it on; off by default, as on next, where the page calls server actions
+  ui?: boolean
   // the path a framework's own redirect error points to (e.g. next's redirect()), or undefined if it isn't one
   redirectFrom?: (error: unknown) => string | undefined
 }
@@ -189,9 +192,9 @@ export const createHandler = (options: HandlerOptions) => {
     ...(manifest.mcp && { mcp: manifest.mcp }),
   })
 
-  // a call, in agent mode or, when it asked for it and was admitted, ui mode: a server action's semantics (any of the
-  // route's actions, validated and run as the caller, with no expose, guard, confirm or rate limit), answered with the
-  // same delta, which lists exposed actions only
+  // a call, in agent mode or, when it asked for it and was admitted, ui mode: a server action's semantics (the route's
+  // action, declared ui: true, validated and run as the caller, with no expose, guard, confirm or rate limit), answered
+  // with the same delta, which lists exposed actions only
   const call = async (
     request: Request,
     route: NonNullable<ReturnType<typeof resolve>>,
@@ -307,8 +310,22 @@ export const createHandler = (options: HandlerOptions) => {
       }
       if (request.method === 'POST') {
         const parsed = Call.safeParse(await request.json().catch(() => undefined))
+        // without ui mode (next's endpoint), every call is an agent's, answered as before
+        if (!options.ui) {
+          if (!parsed.success)
+            throw new AffordancesError('invalid_input', 'Body must be { action, input?, confirm? }')
+          return await call(request, route, url, ctx, parsed.data, false)
+        }
         const asked = request.headers.get(VIA_HEADER)?.toLowerCase() === 'ui'
-        const why = asked ? refused(request, url) : undefined
+        // only an action the app declared ui: true; any other is an agent's, whatever the call says
+        const declared = route.actions.some(
+          (a) => a[AFFORDANCES].name === parsed.data?.action && a[AFFORDANCES].ui === true,
+        )
+        const why = !asked
+          ? undefined
+          : declared
+            ? refused(request, url)
+            : "its action isn't declared for the UI"
         if (asked && why) fallBack(parsed.data?.action ?? 'an action', why)
         const via = { [VIA_HEADER]: asked && !why ? 'ui' : 'agent' }
         try {

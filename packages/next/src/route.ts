@@ -18,7 +18,11 @@ const appManifest = async (): Promise<Manifest> => {
   return manifest
 }
 
-export type RouteHandlerOptions = Omit<HandlerOptions, 'manifest' | 'basePath'> & {
+// next's page calls are server actions, so its endpoint is agents' only: no ui mode, and no origin of its own
+export type RouteHandlerOptions = Omit<
+  HandlerOptions,
+  'manifest' | 'basePath' | 'ui' | 'origin'
+> & {
   // defaults to the app's .affordances/manifest.ts
   manifest?: Manifest
 }

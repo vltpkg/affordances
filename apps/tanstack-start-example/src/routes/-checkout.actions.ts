@@ -6,6 +6,8 @@ import checkout from './-checkout.state'
 
 export const placeOrder = defineAction({
   name: 'placeOrder',
+  // the page's own button calls it
+  ui: true,
   description:
     'Place an order for everything in the cart. Reserves the stock and empties the cart. Nothing ships: this is a demo store.',
   input: z.object({}),

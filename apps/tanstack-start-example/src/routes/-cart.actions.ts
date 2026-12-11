@@ -5,6 +5,8 @@ import cart from './-cart.state'
 
 export const updateQuantity = defineAction({
   name: 'updateQuantity',
+  // the page's own button calls it
+  ui: true,
   description: 'Set the quantity of an item already in the cart. A quantity of 0 removes it.',
   input: z.object({ sku: z.string(), quantity: z.coerce.number().int().min(0).max(10) }),
   state: cart,
@@ -29,6 +31,8 @@ export const updateQuantity = defineAction({
 
 export const removeItem = defineAction({
   name: 'removeItem',
+  // the page's own button calls it
+  ui: true,
   description: 'Remove an item from the cart, whatever its quantity.',
   input: z.object({ sku: z.string() }),
   state: cart,
