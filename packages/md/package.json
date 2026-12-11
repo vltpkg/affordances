@@ -46,6 +46,14 @@
       "types": "./dist/astro-endpoint.d.ts",
       "default": "./dist/astro-endpoint.js"
     },
+    "./sveltekit": {
+      "types": "./dist/sveltekit.d.ts",
+      "default": "./dist/sveltekit.js"
+    },
+    "./sveltekit/vite": {
+      "types": "./dist/sveltekit-vite.d.ts",
+      "default": "./dist/sveltekit-vite.js"
+    },
     "./astro/components": {
       "types": "./src/astro/index.ts",
       "default": "./src/astro/index.ts"
