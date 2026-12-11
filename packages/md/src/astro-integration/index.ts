@@ -103,6 +103,7 @@ export const md = ({
     aliases: Object.entries(aliases),
     exclude,
     link,
+    ...(site && { site: new URL(site).origin }),
   })
   const routes = (): MdRoutes => {
     const { pages, handlers, public: entries, literal, aliases: aliased } = build()

@@ -38,6 +38,10 @@
       "types": "./dist/astro-middleware.d.ts",
       "default": "./dist/astro-middleware.js"
     },
+    "./astro/llms": {
+      "types": "./dist/astro-llms.d.ts",
+      "default": "./dist/astro-llms.js"
+    },
     "./astro/endpoint": {
       "types": "./dist/astro-endpoint.d.ts",
       "default": "./dist/astro-endpoint.js"

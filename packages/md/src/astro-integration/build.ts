@@ -14,6 +14,8 @@ export type Build = {
   link: boolean
   // the route urls astro prerenders, whose twins are files written at build
   prerendered: string[]
+  // astro.config's site, its origin only: the origin md's links name when astro didn't trust a request's Host
+  site?: string
 }
 
 // the virtual module md()'s integration answers for the middleware's import

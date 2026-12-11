@@ -19,6 +19,7 @@ export default defineConfig({
     'tanstack-start-vite': 'src/tanstack-start/vite.ts',
     astro: 'src/astro-integration/index.ts',
     'astro-middleware': 'src/astro-integration/middleware.ts',
+    'astro-llms': 'src/astro-integration/llms.ts',
     'astro-endpoint': 'src/astro-integration/endpoint.ts',
   },
   // the handler's routes import stays a package import, so the app's alias can replace it; tanstack-start's build

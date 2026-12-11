@@ -199,7 +199,7 @@ test("the static Link, where the adapter serves astro's static headers", () => {
 })
 
 // the middleware over a build: astro's pipeline renders the app's pages (a gate on /secret), md answers the rest
-const middleware = async () => {
+const middleware = async (given: { site?: string } = {}) => {
   // fresh copies, the ones the middleware imports: each test's modules are reset
   vi.resetModules()
   const { setBuild } = await import('./astro-build.ts')
@@ -208,6 +208,7 @@ const middleware = async () => {
     pages: ['/', '/cart', '/secret', '/admin', '/about'],
     prerendered: ['/about'],
     exclude: ['/admin'],
+    ...given,
   })
   const seen: { url: string; headers: Headers }[] = []
   setPipeline(async (request) => {
@@ -326,4 +327,95 @@ test("a missing page's twin is a markdown 404, also when the page answers astro'
     expect(missing.headers.get('content-type')).toBe('text/markdown; charset=utf-8')
     expect(await missing.text()).toContain('# Not found')
   }
+})
+
+test('llms.txt and llms-full.txt on demand: each page in process, linked on the origin asked, a prerendered page without its text', async () => {
+  // a production build, where a prerendered page isn't in the pipeline and has no dev-server fallback
+  vi.stubEnv('DEV', false)
+  await middleware()
+  const { createLlmsFullHandler, createLlmsTxtHandler } =
+    await import('../src/astro-integration/llms.ts')
+  const asked = 'http://127.0.0.2:4411'
+  const txt = await (
+    await createLlmsTxtHandler()({
+      request: new Request(`${asked}/llms.txt`, { headers: { host: '127.0.0.2:4411' } }),
+    })
+  ).text()
+  expect(txt).toContain(`[/cart](${asked}/cart.md)`)
+  expect(txt).not.toContain('/admin')
+  const full = await (
+    await createLlmsFullHandler()({
+      request: new Request(`${asked}/llms-full.txt`, { headers: { host: '127.0.0.2:4411' } }),
+    })
+  ).text()
+  expect(full).toContain('# Page /cart')
+  // the prerendered /about isn't in the pipeline: no text, and never a Not found in its place
+  expect(full).not.toContain('# Page /about')
+  expect(full).not.toContain('Not found')
+  // every absolute url in it (each page's heading, and its links) names the origin the file was asked for
+  const origins = new Set([...full.matchAll(/https?:\/\/[^/)\s]+/g)].map(([origin]) => origin))
+  expect(origins).toEqual(new Set([asked]))
+  vi.unstubAllEnvs()
+})
+
+// astro builds a request's url from its Host only when security.allowedDomains lets it; otherwise localhost and its
+// own port. a twin's and the llms files' links follow the trusted url, else the site's own origin, else no origin
+const untrusted = (at: string) =>
+  new Request(`http://localhost:4411${at}`, { headers: { host: 'evil.example' } })
+const llms = async () => import('../src/astro-integration/llms.ts')
+const linksOf = async (response: Response) => {
+  const text = await response.text()
+  return { text, origins: new Set([...text.matchAll(/https?:\/\/[^/)\s"]+/g)].map(([o]) => o)) }
+}
+
+test('links name the trusted url, AFFORDANCES_ORIGIN, then site, then no origin, and never a poisoned Host', async () => {
+  vi.stubEnv('DEV', false)
+  // trusted: astro built the url from the Host it was sent
+  {
+    const { onRequest } = await middleware()
+    const trusted = new Request('http://127.0.0.2:4411/cart.md', {
+      headers: { host: '127.0.0.2:4411' },
+    })
+    expect(
+      (await linksOf(await onRequest({ request: trusted }, async () => html()))).origins,
+    ).toEqual(new Set(['http://127.0.0.2:4411']))
+  }
+  // untrusted, with site: site's origin, in the twin and both llms files
+  for (const [env, own] of [
+    [undefined, 'https://shop.test'],
+    ['https://public.example', 'https://public.example'],
+  ] as const) {
+    if (env) vi.stubEnv('AFFORDANCES_ORIGIN', env)
+    const { onRequest } = await middleware({ site: 'https://shop.test' })
+    const { createLlmsTxtHandler, createLlmsFullHandler } = await llms()
+    for (const response of [
+      await onRequest({ request: untrusted('/cart.md') }, async () => html()),
+      await createLlmsTxtHandler()({ request: untrusted('/llms.txt') }),
+      await createLlmsFullHandler()({ request: untrusted('/llms-full.txt') }),
+    ]) {
+      const { text, origins } = await linksOf(response)
+      expect(origins).toEqual(new Set([own]))
+      expect(text).not.toContain('evil.example')
+      expect(text).not.toContain('localhost')
+    }
+    vi.unstubAllEnvs()
+    vi.stubEnv('DEV', false)
+  }
+  // untrusted, nothing configured: links relative to the site, with no origin at all
+  {
+    const { onRequest } = await middleware()
+    const { createLlmsTxtHandler, createLlmsFullHandler } = await llms()
+    for (const response of [
+      await onRequest({ request: untrusted('/cart.md') }, async () => html()),
+      await createLlmsTxtHandler()({ request: untrusted('/llms.txt') }),
+      await createLlmsFullHandler()({ request: untrusted('/llms-full.txt') }),
+    ]) {
+      const { text, origins } = await linksOf(response)
+      expect(origins).toEqual(new Set())
+      expect(text).not.toContain('evil.example')
+    }
+    const txt = await (await createLlmsTxtHandler()({ request: untrusted('/llms.txt') })).text()
+    expect(txt).toContain('[/cart](/cart.md)')
+  }
+  vi.unstubAllEnvs()
 })

@@ -8,7 +8,7 @@ import { build } from 'virtual:affordances-md/astro'
 import { createMdHandler, type OutputReader, plainReader } from '../server/handler.ts'
 import { linkFor, type MdRoutes, negotiate, pageRoute } from '../server/rules.ts'
 
-const routes: MdRoutes = {
+export const routes: MdRoutes = {
   pages: build.pages,
   handlers: build.handlers,
   public: build.public,
@@ -31,7 +31,7 @@ export const astroReader: OutputReader = {
 
 // a page through astro's whole pipeline, in process. under astro dev a prerendered page isn't in it (it 404s), so
 // there it's fetched from the dev server, which renders every page
-const render = async (url: URL, init: RequestInit) => {
+export const render = async (url: URL, init: RequestInit) => {
   const response = await astro(new FetchState(new Request(url, init)))
   if (response.status !== 404) return response
   // import.meta.env.DEV is vite's, replaced at build: a production server has no fallback at all
@@ -53,13 +53,33 @@ const render = async (url: URL, init: RequestInit) => {
   })
 }
 
-const handler = createMdHandler({ routes: () => routes, reader: astroReader, render })
+// md's answer for a request, with its links on an origin that names the site. astro builds a request's url from its
+// Host only when security.allowedDomains lets it, and otherwise from localhost and its own port, which names no site
+// (and a link from the untrusted Host could be poisoned into a cached file). so: the request's url when astro trusted
+// its Host; else the site's own origin, AFFORDANCES_ORIGIN (as a deploy sets it, for the graph too) or astro.config's
+// site; else links relative to the site, without an origin
+export const served = async (request: Request, answer: (request: Request) => Promise<Response>) => {
+  const url = new URL(request.url)
+  if (url.host === request.headers.get('host')) return answer(request)
+  const env = process.env.AFFORDANCES_ORIGIN
+  const own = env ? new URL(env).origin : build.site
+  if (own) return answer(new Request(new URL(url.pathname + url.search, own), request))
+  const response = await answer(request)
+  if (!/^text\/(markdown|plain)/i.test(response.headers.get('content-type') ?? '')) return response
+  const headers = new Headers(response.headers)
+  headers.delete('content-length')
+  const text = (await response.text()).split(`${url.origin}/`).join('/')
+  return new Response(text, { status: response.status, statusText: response.statusText, headers })
+}
+
+export const handler = createMdHandler({ routes: () => routes, reader: astroReader, render })
 
 type Context = { request: Request }
 type Next = () => Promise<Response>
 
 export const onRequest = async ({ request }: Context, next: Next) => {
-  if (negotiate(routes, request, astroReader.passthrough) !== undefined) return handler(request)
+  if (negotiate(routes, request, astroReader.passthrough) !== undefined)
+    return served(request, handler)
   const response = await next()
   if (!build.link || !/^text\/html/i.test(response.headers.get('content-type') ?? ''))
     return response
