@@ -17,7 +17,7 @@ import {
   plainReader,
 } from '../server/handler.ts'
 import { hasTwin, linkFor, type MdRoutes, negotiate } from '../server/rules.ts'
-import { mdPath } from '../path.ts'
+import { mdPath, onOrigin } from '../path.ts'
 
 export const routes = (): MdRoutes => ({
   pages: build.pages,
@@ -70,7 +70,7 @@ let warned = false
 // page is for md's site, else the same reserved origin (the prerender's is localhost, which names no site)
 export const requestOf = (event: H3Event) => {
   const at = (origin: string) =>
-    new Request(new URL(event.path, origin), { method: event.method, headers: event.headers })
+    new Request(onOrigin(origin, event.path), { method: event.method, headers: event.headers })
   if (event.headers.has('x-nitro-prerender')) return at(build.site ?? NO_ORIGIN)
   const own = configured()
   if (own) return at(own)
@@ -128,7 +128,7 @@ const relative = (text: string, origin: string) =>
 export const mdMiddleware = (options: MdHandlerOptions = {}) =>
   asHandler(async (event: H3Event) => {
     // asked without the Host-built origin: whether it's md's at all doesn't depend on it
-    const asked = new Request(new URL(event.path, 'http://path'), {
+    const asked = new Request(onOrigin('http://path', event.path), {
       method: event.method,
       headers: event.headers,
     })

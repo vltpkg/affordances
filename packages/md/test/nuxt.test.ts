@@ -333,3 +333,15 @@ test("on demand, md's links name md's site, AFFORDANCES_ORIGIN, then siteUrl, an
     'url: "https://shop.workers.test/cart"',
   )
 })
+
+test('a twin asked at //host/x.md, or with Accept at //host/x, never names that host, with a site configured', async () => {
+  for (const [url, headers] of [
+    ['//evil.example/cart.md', {}],
+    ['///evil.example/cart.md', {}],
+    ['//evil.example/cart', { accept: 'text/markdown' }],
+  ] as const) {
+    const answer = await mdMiddleware()(event(url, headers))
+    if (!answer) continue
+    expect((await answer.text()) + (answer.headers.get('link') ?? '')).not.toContain('evil.example')
+  }
+})

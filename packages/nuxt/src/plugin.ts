@@ -2,6 +2,7 @@
 // graph's Link and Vary: Accept, since its url answers the graph too
 import { compile, graphLink, match } from '@affordances/core'
 import { build, pages } from '#affordances/nuxt'
+import { pathUrl } from './build.ts'
 
 type Rendered = { headers?: Record<string, string> }
 type NitroApp = {
@@ -15,7 +16,7 @@ type NitroApp = {
 
 let compiled: ReturnType<typeof compile>[] | undefined
 export const withLink = (rendered: Rendered, path: string) => {
-  const { pathname } = new URL(path, 'http://path')
+  const { pathname } = pathUrl(path)
   compiled ??= pages.flatMap((page) => page.patterns.map(compile))
   if (!compiled.some((route) => match(route, pathname))) return
   const headers = (rendered.headers ??= {})

@@ -11,6 +11,15 @@ export const GRAPH_FILE = /\.(state|actions)\.server\.(ts|js)$/
 // an import of one, with or without its extension
 export const GRAPH_IMPORT = /\.(state|actions)\.server(\.(ts|js))?$/
 
+// a request's path (event.path) as a url, for its pathname and query: joined as text on a placeholder origin, so a path
+// that starts with // (//, //?a, //evil.example/x) is a path, never a host or an invalid url, and the origin is checked
+export const pathUrl = (path: string) => {
+  const url = new URL(`http://path${path.startsWith('/') ? path : `/${path}`}`)
+  if (url.origin !== 'http://path')
+    throw new TypeError(`[affordances] ${JSON.stringify(path)} isn't a path`)
+  return url
+}
+
 // a page as nuxt's pages:extend and pages:resolved give it, as much of it as the module reads
 export type NuxtPage = { path: string; file?: string; children?: NuxtPage[] }
 

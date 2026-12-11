@@ -15,6 +15,7 @@ import { WELL_KNOWN_PATH } from '@affordances/protocol'
 import { defineEventHandler, type H3Event, toWebRequest } from 'h3'
 import { useRuntimeConfig } from 'nitropack/runtime'
 import { build, pages } from '#affordances/nuxt'
+import { pathUrl } from './build.ts'
 import { withContext } from './runtime.ts'
 
 type AnyState = Parameters<typeof isState>[0] & Manifest['routes'][string]['state']
@@ -75,12 +76,12 @@ const ready = () => {
 
 // whether the request is the graph's: the site index, or a graph page asked for its graph or sent an action call
 const owns = (event: H3Event) => {
-  const { pathname } = new URL(event.path, 'http://path')
+  const { pathname } = pathUrl(event.path)
   if (pathname === WELL_KNOWN_PATH) return event.method === 'GET'
   if (!hasGraph(pathname)) return false
   // core reads the method, the Accept and Content-Type headers and ?affordances=1
   return wantsGraph(
-    new Request(new URL(event.path, 'http://path'), {
+    new Request(pathUrl(event.path), {
       method: event.method,
       headers: event.headers,
     }),

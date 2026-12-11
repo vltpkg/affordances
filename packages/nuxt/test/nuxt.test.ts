@@ -321,3 +321,21 @@ test("context() outside a request says so; under nitro's stand-in for AsyncLocal
   expect(() => standIn.context()).toThrow(/nodeCompat: true.*nodejs_compat.*2026-08-04/)
   vi.doUnmock('node:async_hooks')
 })
+
+test('a path that starts with // (//, //?a, ///, //host/x) is a path to the middleware and plugin, never a 500', async () => {
+  const { base, server } = await site()
+  try {
+    for (const path of ['//', '//?a', '///', '//evil.example/cart'])
+      for (const method of ['GET', 'POST']) {
+        const response = await fetch(`${base}${path}`, {
+          method,
+          headers: { accept: MEDIA_TYPE, 'content-type': MEDIA_TYPE },
+          ...(method === 'POST' && { body: '{}' }),
+        })
+        expect([path, method, response.status]).not.toEqual([path, method, 500])
+        expect(response.headers.get('link') ?? '').not.toContain('evil.example')
+      }
+  } finally {
+    server.close()
+  }
+})
