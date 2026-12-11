@@ -1,10 +1,13 @@
 ---
 import { SearchResults } from '@/islands/search-results'
 import Base from '@/layouts/Base.astro'
+
+// on demand, for its graph (_search.state.ts)
+export const prerender = false
 ---
 
 <Base title="Search">
   <h1 class="text-2xl font-semibold tracking-tight">Search</h1>
-  {/* prerendered, so ?q= is read in the browser; apps/example renders the results on the server */}
+  {/* the island reads ?q= in the browser, for now; apps/example renders the results on the server */}
   <SearchResults client:load />
 </Base>

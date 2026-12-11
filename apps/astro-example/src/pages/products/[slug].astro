@@ -1,8 +1,7 @@
 ---
-import type { GetStaticPaths } from 'astro'
 import { AgentText } from '@affordances/md/astro/components'
 import { related } from '@affordances/example-store/content'
-import { getProduct, listProducts } from '@affordances/example-store/store'
+import { getProduct } from '@affordances/example-store/store'
 import { Crumbs } from '@/components/crumbs'
 import { Gallery } from '@/components/gallery'
 import More from '@/components/More.astro'
@@ -15,15 +14,15 @@ import { loadProductContent } from '@/lib/content'
 import { card, listing } from '@/lib/listing'
 import { loadProduct } from '@/lib/product'
 
-// one page per product at build; any other slug falls through to 404.astro
-export const getStaticPaths = (() =>
-  listProducts().map(({ slug }) => ({ params: { slug } }))) satisfies GetStaticPaths
+// on demand, for its graph (_[slug].state.ts, _[slug].actions.ts); a slug with no product is the 404 page
+export const prerender = false
 
-const { slug } = Astro.params
-// no session at build: the purchase box loads the person's cart and the live stock itself
-// seam (P2-graph): loadProduct is what the product page's defineState returns; the rest is storefront copy
-const { product } = loadProduct(slug, null)!
-// the price and related products follow stock, so these are as of the build
+const slug = Astro.params.slug!
+const loaded = loadProduct(slug, null)
+// an empty 404 is astro's cue to serve the 404 page (a rewrite can't reach it: it's prerendered)
+if (!loaded) return new Response(null, { status: 404 })
+// the purchase box loads the person's cart and the live stock itself
+const { product } = loaded
 const price = listing(getProduct(slug)!).price
 const relatedCards = related(slug).map(listing).map(card)
 const { reviews, care, shipping, focus } = loadProductContent(slug)

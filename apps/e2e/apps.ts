@@ -39,9 +39,9 @@ export const apps: Record<string, App> = {
   astro: {
     dir: 'apps/astro-example',
     port: 4411,
-    features: ['md', 'members'],
-    onDemand: ['/cart', '/account/orders'],
-    prerendered: ['/', '/products/heavyweight-tee', '/pages/about'],
+    features: ['md', 'members', 'graph'],
+    onDemand: ['/', '/cart', '/account/orders', '/products/heavyweight-tee'],
+    prerendered: ['/pages/about'],
   },
 }
 

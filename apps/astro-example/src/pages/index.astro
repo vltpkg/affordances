@@ -8,8 +8,8 @@ import Base from '@/layouts/Base.astro'
 import { loadCategories, loadHomeContent } from '@/lib/content'
 import { card, loadIndex } from '@/lib/listing'
 
-// prerendered, so the prices and "Sold out" are the stock at build time
-// seam (P2-graph): loadIndex is what the index's defineState returns; the rest is storefront copy
+// on demand, for its graph (_index.state.ts, _index.actions.ts): the prices and "Sold out" are the stock now
+export const prerender = false
 const products = loadIndex().products.map(card)
 const categories = loadCategories().map(({ name, blurb, products: [first] }) => ({
   name,
