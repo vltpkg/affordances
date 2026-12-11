@@ -7,7 +7,7 @@
     "dev": "nuxt dev --port 3006",
     "build": "nuxt build",
     "start": "PORT=${PORT:-3006} node .output/server/index.mjs",
-    "typecheck": "nuxt prepare && tsc -b --noEmit"
+    "typecheck": "nuxt prepare && vue-tsc -b --noEmit"
   },
   "dependencies": {
     "@affordances/example-store": "workspace:*",
@@ -27,6 +27,8 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.4.1"
   }
 }
