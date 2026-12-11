@@ -97,13 +97,21 @@ export type MdAdapter = {
   cacheLife?: () => string | undefined
   // whether the site serves an Affordances index: false skips asking for it, undefined (not known) asks
   index?: () => boolean | undefined
-  // the origin pages are fetched from when the handler's origin option isn't set (AFFORDANCES_MD_ORIGIN on next)
-  defaultOrigin?: () => string | undefined
+  // the origin pages are fetched from when the handler's origin option isn't set (AFFORDANCES_MD_ORIGIN on next). it's
+  // where md reaches the app, never what its links name
+  defaultOrigin?: (request: Request) => string | undefined
+  // the origin md's links name (a twin's url and canonical Link, every link in llms.txt and llms-full.txt): a string,
+  // null for none (links relative to the site), or undefined for the request's own, as an adapter that gives md a
+  // request on the site's url says
+  site?: (request: Request) => string | null | undefined
 }
 
-// a page's response through the adapter's render, or fetch
-const renderOf = (adapter: MdAdapter, url: URL, init: RequestInit) =>
-  adapter.render ? adapter.render(url, init) : fetch(url, init)
+// a page's response through the adapter's render, or fetch: at the fetch origin, when one was given, whatever origin the
+// url names (the one md's links name)
+const renderOf = (adapter: MdAdapter & { origin?: string }, url: URL, init: RequestInit) => {
+  const at = adapter.origin ? new URL(url.pathname + url.search, adapter.origin) : url
+  return adapter.render ? adapter.render(at, init) : fetch(at, init)
+}
 const readerOf = (adapter: MdAdapter) => adapter.reader ?? plainReader
 const requestOf = (adapter: MdAdapter, url: string | URL, init: RequestParts) =>
   adapter.request ? adapter.request(url, init) : new Request(url, init)
@@ -286,14 +294,23 @@ const passedHeaders = (reader: OutputReader, upstream: Response) => {
 
 // the answer when the page's fetch didn't come back: a 504 when its time ran out, a 502 when it failed outright (refused,
 // unreachable). the origin can be an internal host (AFFORDANCES_MD_ORIGIN), so only development says it, and why
-const unreached = (target: URL, timedOut: boolean, timeout: number, error?: unknown) => {
+// the fetch origin (AFFORDANCES_MD_ORIGIN, the origin option) is named only in the server's log, never in an answer
+const unreached = (
+  target: URL,
+  timedOut: boolean,
+  timeout: number,
+  error?: unknown,
+  fetchedFrom?: string,
+) => {
   if (timedOut) return fail(504, `${target.pathname} took longer than ${timeout}ms to render`)
   const dev = process.env.NODE_ENV !== 'production'
-  const cause = dev ? ` (${target.origin}: ${String(error)})` : ''
-  if (dev)
+  const cause = dev ? ` (${String(error)})` : ''
+  if (dev) {
+    const at = fetchedFrom ? new URL(target.pathname + target.search, fetchedFrom) : target
     console.warn(
-      `[affordances-md] couldn't reach ${target.href} to convert it${cause}. Check AFFORDANCES_MD_ORIGIN or the handler's origin option.`,
+      `[affordances-md] couldn't reach ${at.href} to convert it (${String(error)}). Check AFFORDANCES_MD_ORIGIN or the handler's origin option.`,
     )
+  }
   return fail(502, `Couldn't reach the page to convert it\n\n${target.pathname}${cause}`)
 }
 
@@ -315,7 +332,7 @@ const passPage = async (request: Request, target: URL, options: Served) => {
     if (credentialed(request.headers)) headers.set('cache-control', 'private, no-store')
     return new Response(upstream.body, { status: upstream.status, headers })
   } catch (error) {
-    return unreached(target, controller.signal.aborted, timeout, error)
+    return unreached(target, controller.signal.aborted, timeout, error, options.origin)
   } finally {
     clearTimeout(timer)
   }
@@ -383,8 +400,8 @@ const fail = (status: number, message: string, personal = false) =>
 
 // a path on the site's own origin as a url, or undefined: new URL reads one that starts with //host as another
 // origin, and the caller's credentials (or the headers option) never go there
-const pageUrl = (request: Request, options: Served | LlmsServed, path: string) => {
-  const base = new URL(origin(request, options))
+const pageUrl = (request: Request, path: string) => {
+  const base = new URL(new URL(request.url).origin)
   const url = new URL(path, base)
   return url.origin === base.origin ? url : undefined
 }
@@ -449,7 +466,7 @@ const renderPage =
     if (request.headers.has(RENDER_HEADER)) return fail(508, 'Loop detected')
 
     const url = new URL(request.url)
-    const target = pageUrl(request, options, pagePath + url.search)
+    const target = pageUrl(request, pagePath + url.search)
     if (!target) return fail(400, 'Not a page on this site')
     // markdown served at a url that also serves the page's html: /x asked for with Accept, or a literalMd page whose
     // own url ends in .md. a cache that ignores Vary (Cloudflare's Cache Everything) would serve one for the other, so
@@ -541,7 +558,7 @@ const renderPage =
       })
     } catch (error) {
       clearTimeout(timer)
-      return unreached(target, controller.signal.aborted, timeout, error)
+      return unreached(target, controller.signal.aborted, timeout, error, options.origin)
     }
 
     // the page's own redirect, or one it streamed, is cached as the page would be
@@ -720,7 +737,7 @@ const renderPage =
 
 // the markdown of the page a request is for. a .md path on a literalMd route is the page itself when that answers
 // with anything but a 404 (converted for a markdown request, passed through for any other), and a twin when it 404s
-export const createMdHandler = (options: MdServerOptions) => {
+const mdHandler = (options: MdServerOptions) => {
   const convert = convertPage(options)
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
@@ -761,7 +778,7 @@ export const createMdHandler = (options: MdServerOptions) => {
     // or the 404 of a .md url nothing serves), never converted
     const routes = options.routes()
     if (isExcluded(routes, isLiteral(routes, asked) ? asked : mdPagePath(asked))) {
-      const target = pageUrl(request, options, asked + url.search)
+      const target = pageUrl(request, asked + url.search)
       return target ? passPage(request, target, options) : fail(400, 'Not a page on this site')
     }
     if (isLiteral(options.routes(), asked) && !request.headers.has(RENDER_HEADER)) {
@@ -843,7 +860,7 @@ const streamedFallback = (reader: OutputReader, html: string, swapped: Swapped, 
 // read before it's answered, up to maxBytes and under the timeout, and then answered as it came, held bytes and the
 // rest; past either it's decided on what was read, as the convert path decides on a page still loading
 const literalPage = async (request: Request, page: string, options: Served) => {
-  const target = pageUrl(request, options, page + new URL(request.url).search)
+  const target = pageUrl(request, page + new URL(request.url).search)
   if (!target) return fail(400, 'Not a page on this site')
   const { timeout = TIMEOUT, maxBytes = 16 * MIB } = options
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -1227,7 +1244,7 @@ const siteIndex = async (request: Request, options: LlmsServed): Promise<SiteInd
     const headers = await extraHeaders(request, options.headers)
     headers.set('accept', 'application/json')
     // never followed: a redirect (to an sso host, say) would take the headers option's secrets with it. a 3xx is no index
-    const response = await renderOf(options, new URL(SITE_INDEX, origin(request, options)), {
+    const response = await renderOf(options, new URL(SITE_INDEX, request.url), {
       headers,
       redirect: 'manual',
       signal: AbortSignal.timeout(options.timeout ?? TIMEOUT),
@@ -1281,7 +1298,7 @@ const renderPages = async (
     if (overall.signal.aborted) return { path, failed: late }
     // a path from the site index, pages() or sections() that starts with //host or names another origin is never
     // fetched: the headers option (a bearer token, a bypass secret) stays on this site
-    const target = pageUrl(request, options, path)
+    const target = pageUrl(request, path)
     if (!target) return { path, left: 'not on this site' }
     try {
       const headers = new Headers(options.headers)
@@ -1414,8 +1431,61 @@ const frontmatter = (markdown: string): PageText => {
   }
 }
 
-const origin = (request: Request, options: Served | LlmsServed) =>
-  options.origin ?? options.defaultOrigin?.() ?? new URL(request.url).origin
+// where md fetches pages from: the origin option, the adapter's default, else the request's own
+const fetchOrigin = (request: Request, options: Served | LlmsServed) =>
+  options.origin ?? options.defaultOrigin?.(request) ?? new URL(request.url).origin
+
+// the origin md answers on when its links name no site: reserved, so nothing on a page names it, and taken out of the
+// answer, which then links relative to the site
+const NO_ORIGIN = 'https://no-origin.invalid'
+const relative = (text: string) =>
+  text
+    .split(`${NO_ORIGIN}/`)
+    .join('/')
+    .split(NO_ORIGIN)
+    .join('/')
+    .replace(/^# no-origin\.invalid$/m, '# This site')
+const relativeAnswer = async (response: Response) => {
+  const headers = new Headers(response.headers)
+  const link = headers.get('link')
+  if (link) headers.set('link', relative(link))
+  if (!/^text\/(markdown|plain)/i.test(headers.get('content-type') ?? ''))
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    })
+  headers.delete('content-length')
+  return new Response(relative(await response.text()), {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}
+// a handler that answers on the origin its links name (the adapter's site), and fetches pages at the fetch origin. the
+// fetch origin is read off the request as it came, before md answers on the site's; with neither said, the request
+// goes as it came. the handler is made once up front too, so an option md refuses throws when the route loads
+const sited = <O extends MdAdapter & { origin?: string }>(
+  options: O,
+  make: (options: O) => (request: Request) => Promise<Response>,
+) => {
+  const prebuilt = make(options)
+  return async (request: Request): Promise<Response> => {
+    const site = options.site?.(request)
+    if (site === undefined && options.defaultOrigin === undefined) return prebuilt(request)
+    const url = new URL(request.url)
+    const origin = fetchOrigin(request, options)
+    const base = site === undefined ? url.origin : (site ?? NO_ORIGIN)
+    // the adapter's own request (md's NextRequest on next), as the handler gets it
+    const linked = requestOf(options, new URL(url.pathname + url.search, base), {
+      method: request.method,
+      headers: request.headers,
+      signal: request.signal,
+    })
+    const response = await make({ ...options, origin })(linked)
+    return site === null ? relativeAnswer(response) : response
+  }
+}
 
 // the public site, whoever asks: everything the app gives (pages, sections, a page's markdown, append, the headers
 // option) sees one request with none of the visitor's headers, as a twin's public view does. the headers option is
@@ -1516,7 +1586,7 @@ export type LlmsFullOptions = LlmsFetchOptions & {
 
 // app/llms-full.txt/route.ts: every page's markdown in one file, from the same render and converter as /x.md.
 // rendered without the caller's cookies, so it's the public site; each page is headed `# Title (url)`
-export const createLlmsFullHandler = ({ pages, append, ...given }: LlmsFullOptions & MdAdapter) => {
+const llmsFullHandler = ({ pages, append, ...given }: LlmsFullOptions & MdAdapter) => {
   const publicCache = checked(given)
   return async (caller: Request): Promise<Response> => {
     const { request, options, index, routes, cache } = await publicSite(caller, given, publicCache)
@@ -1674,7 +1744,7 @@ export type LlmsTxtOptions = LlmsFetchOptions & {
 // app/llms.txt/route.ts: the llms.txt index (https://llmstxt.org). Each page links its markdown twin, with its
 // title, and the route's description from the Affordances index (the page's own description otherwise). An
 // Affordances site also says how to read its graphs, so an agent that starts here can act, not just read
-export const createLlmsTxtHandler = ({
+const llmsTxtHandler = ({
   title,
   summary,
   note,
@@ -1797,3 +1867,10 @@ export const renderToFile = (
     ? `${markdown}\n> This page nests deeper than @affordances/md reads, so some of it is missing.\n`
     : markdown
 }
+
+// the handlers, each answering on the origin its links name (see sited)
+export const createMdHandler = (options: MdServerOptions) => sited(options, mdHandler)
+export const createLlmsTxtHandler = (options: LlmsTxtOptions & MdAdapter) =>
+  sited(options, llmsTxtHandler)
+export const createLlmsFullHandler = (options: LlmsFullOptions & MdAdapter) =>
+  sited(options, llmsFullHandler)

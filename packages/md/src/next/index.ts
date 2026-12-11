@@ -329,6 +329,10 @@ export type MdOptions = {
   // get without md), no Link header, no entry in llms.txt or llms-full.txt. matched against the page a request is for,
   // so '/admin/:path*' covers /admin/users.md too; it wins over literalMd, aliases and a route's markdown.ts
   exclude?: string[]
+  // the site's public origin, which md's links name (a twin's url and canonical Link, every link in llms.txt and
+  // llms-full.txt): 'https://shop.example'. before AFFORDANCES_ORIGIN. without either, links are relative to the site,
+  // except on vercel, where the request's url is the site's. never where md fetches pages (AFFORDANCES_MD_ORIGIN)
+  site?: string
 }
 
 // a next config wrapper, like createMDX(): md()(config), or withAffordances(config, { plugins: [md()] })
@@ -339,6 +343,7 @@ export const md =
     literalMd = [],
     aliases = {},
     exclude = [],
+    site,
   }: MdOptions = {}) =>
   <C extends Config>(config: C): C => {
     // read once, when next loads its config; a page or markdown.ts added during next dev shows up after a restart
@@ -374,6 +379,7 @@ export const md =
         ...(literalMd.length && { [LITERAL_ENV]: JSON.stringify(literalMd) }),
         ...(exclude.length && { [EXCLUDE_ENV]: JSON.stringify(exclude) }),
         ...(aliased.length && { [ALIASES_ENV]: JSON.stringify(aliased) }),
+        ...(site && { [SITE_ENV]: new URL(site).origin }),
         // the token mdProxy's adopt and rewrite carry a gate's answer to the handler with: new on each build, and the same
         // in every process of it, since next build loads the config before it starts its workers, which inherit its env.
         // both bundlers inline it into the handler and the proxy where they spell it out. written by computed key: the
@@ -484,6 +490,25 @@ export const nextReader: OutputReader = {
   internal: (name) => name.startsWith('x-middleware-'),
 }
 
+// the origin md's links name: md({ site }), then AFFORDANCES_ORIGIN; else the request's own on vercel, where the platform
+// sets its Host and scheme; else none (links relative to the site), said once. next start builds a request's url from
+// its own hostname (localhost behind a proxy), and trustHostHeader or a custom server from the Host header, so neither
+// is the site's. spelled out: next inlines process.env.NAME, never process.env[name]
+export const SITE_ENV = 'AFFORDANCES_MD_SITE'
+let unsited = false
+const siteOf = (): string | null | undefined => {
+  const given = process.env.AFFORDANCES_MD_SITE || process.env.AFFORDANCES_ORIGIN
+  if (given) return new URL(given).origin
+  if (process.env.VERCEL) return undefined
+  if (!unsited) {
+    unsited = true
+    console.warn(
+      "[affordances-md] llms.txt, llms-full.txt and each page's markdown link relative to the site, since it has no url: set md({ site: 'https://shop.example' }) in next.config, or AFFORDANCES_ORIGIN.",
+    )
+  }
+  return null
+}
+
 // what md/server reads of a next app: what md() passed through next's env (each spelled out: next inlines
 // process.env.NAME, never process.env[name]), the markdown.ts routes @affordances/md/routes is aliased to, and next's
 // own request and output. pages are fetched over the network, through the rewrites and proxy.ts
@@ -501,7 +526,12 @@ const nextAdapter: MdAdapter = {
     process.env.AFFORDANCES_MD_ROUTES !== undefined && !process.env.AFFORDANCES_INDEX
       ? false
       : undefined,
-  defaultOrigin: () => process.env.AFFORDANCES_MD_ORIGIN,
+  // where md fetches pages: AFFORDANCES_MD_ORIGIN, else next's own host over http:, since next takes a request's scheme
+  // from X-Forwarded-Proto, which any caller can send (on vercel, the platform sets it: the request's own)
+  defaultOrigin: (request) =>
+    process.env.AFFORDANCES_MD_ORIGIN ??
+    (process.env.VERCEL ? undefined : `http://${new URL(request.url).host}`),
+  site: siteOf,
 }
 
 // the markdown of the page a request is for

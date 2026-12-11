@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { deployedAt } from './next-site.ts'
 import { createLlmsTxtHandler } from '../src/next/index.ts'
 import { ROUTES_ENV } from '../src/next/routes.ts'
 
@@ -17,6 +18,7 @@ const GET = createLlmsTxtHandler({
 })
 
 const site = 'https://acme.store'
+deployedAt(site)
 beforeEach(() => {
   vi.stubEnv(ROUTES_ENV, JSON.stringify(['/', '/shipping', '/returns']))
   vi.stubGlobal('fetch', async (url: URL) =>

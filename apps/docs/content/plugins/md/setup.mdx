@@ -45,7 +45,20 @@ export const GET = createMdHandler({ maxBytes: 32 * 1024 * 1024, timeout: 20_000
 
 The rest of its options (`origin`, `headers`, `append`, `linkTwins`) are in [Caching and privacy](/docs/plugins/md/caching).
 
-The handler fetches each page from the request's own origin. `next start` builds that from its own hostname and port, never from the `Host` header, so a caller can't point it at another server. With `experimental.trustHostHeader` (Vercel sets it, behind its own edge) or a custom server, `Host` decides it: behind a proxy of your own that passes `Host` through, set `AFFORDANCES_MD_ORIGIN` to the URL the server reaches itself at, such as `http://localhost:3000`.
+## Your site's URL
+
+md uses two origins: the one its links name, and the one it fetches your pages from. They're set separately, and the second never appears in what md answers.
+
+**The links** (a twin's `url` and canonical `Link`, every link in llms.txt and llms-full.txt) name your site:
+
+1. `md({ site: 'https://shop.example' })` in `next.config` (or `withMd(nextConfig, { site })`).
+2. `AFFORDANCES_ORIGIN`, read as the server runs.
+3. On Vercel, the request's own URL, since Vercel sets its `Host` and scheme.
+4. Otherwise none: links are relative to the site (`/cart.md`), and the server says once to set a site.
+
+md never builds them from the request elsewhere. `next start` builds a request's URL from its own hostname (`localhost` behind a proxy), and `trustHostHeader` or a custom server builds it from the `Host` header, which anyone can send.
+
+**The fetch** goes to `AFFORDANCES_MD_ORIGIN` or the handler's `origin` option, else to Next's own host over `http:`. On Vercel it's the request's own URL. `next start` builds that host from its own hostname and port, never from the `Host` header, so a caller can't point the fetch at another server, and a forged `X-Forwarded-Proto` can't make it `https:`. With `experimental.trustHostHeader` off Vercel, or a custom server, `Host` decides it: behind a proxy of your own that passes `Host` through, set `AFFORDANCES_MD_ORIGIN` to the URL the server reaches itself at, such as `http://localhost:3000`.
 
 ## Routing
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { deployedAt } from './next-site.ts'
 import { type Config, createLlmsTxtHandler, createMdHandler, md } from '../src/next/index.ts'
 import { mdLink, mdRewrite } from '../src/next/proxy.ts'
 import {
@@ -13,6 +14,7 @@ import { linkFor, negotiate } from '../src/server/rules.ts'
 import { routes as authored } from './markdown-routes.ts'
 
 const site = 'https://shop.test'
+deployedAt(site)
 const page = (body: string) =>
   `<html><head><title>Page</title></head><body><main>${body}</main></body></html>`
 

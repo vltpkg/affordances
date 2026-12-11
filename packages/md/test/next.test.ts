@@ -15,6 +15,7 @@ import type { NextConfig } from 'next'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { deployedAt } from './next-site.ts'
 import {
   createLlmsFullHandler,
   createLlmsTxtHandler,
@@ -53,6 +54,7 @@ import {
 import { routes as authored } from './markdown-routes.ts'
 
 const site = 'https://shop.test'
+deployedAt(site)
 const page = (body: string, head = '<title>Tee</title>') =>
   `<html><head>${head}</head><body><main>${body}</main></body></html>`
 
@@ -255,10 +257,11 @@ test("a page the handler can't reach answers 502, naming no origin in production
     expect(body).toBe("# Couldn't reach the page to convert it\n\n/a\n")
   }
   expect(warn).not.toHaveBeenCalled()
-  // in development, the cause and the origin, in the body and the server's log
+  // in development, the cause in the body, and where md fetched (AFFORDANCES_MD_ORIGIN) only in the server's log
   vi.stubEnv('NODE_ENV', 'development')
   const dev = await (await createMdHandler()(new Request(`${site}/a.md`))).text()
-  expect(dev).toContain(`/a (http://127.0.0.1:${port}: TypeError: fetch failed)`)
+  expect(dev).toContain('/a (TypeError: fetch failed)')
+  expect(dev).not.toContain(String(port))
   expect(String(warn.mock.calls[0]?.[0])).toContain(
     `couldn't reach http://127.0.0.1:${port}/a to convert it`,
   )

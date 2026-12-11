@@ -87,7 +87,7 @@ The route's own Markdown answers vary on `Accept`, and a twin also varies on `Ac
 
 ## Where it fetches from
 
-- **The origin:** `origin`, then `AFFORDANCES_MD_ORIGIN`, then the request's own. md never reads `Host` or `X-Forwarded-*` itself. The request's own origin is the one Next gives it: `next start` builds it from its own host and port, and `trustHostHeader` (Vercel sets it) or a custom server builds it from `Host`. [Setup](/docs/plugins/md/setup) says when to set `AFFORDANCES_MD_ORIGIN`.
+- **The origin:** `origin`, then `AFFORDANCES_MD_ORIGIN`, then Next's own host over `http:` (on Vercel, the request's own). md never reads `Host` or `X-Forwarded-*` itself, and the fetch origin never appears in an answer. The request's own host is the one Next gives it: `next start` builds it from its own host and port, and `trustHostHeader` (Vercel sets it) or a custom server builds it from `Host`. [Setup](/docs/plugins/md/setup#your-sites-url) says when to set `AFFORDANCES_MD_ORIGIN`, and how the links' `site` differs.
 - **Caller headers:** the caller's `cookie`, `authorization` and `accept-language` go along, so a signed-in visitor gets their own page. The route's `headers` option adds the rest, such as Vercel's [protection bypass](/docs/plugins/md/caching#on-vercel).
 - **The llms handlers:** they send only their own `headers` option, so they render the public site.
 
