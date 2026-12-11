@@ -6,6 +6,7 @@ import {
   createAffordances as createCore,
   type AffordancesOptions as CoreOptions,
 } from '@affordances/core'
+import { WELL_KNOWN_PATH } from '@affordances/protocol'
 import { ADJACENT, type AstroRoute, CodegenError, generate } from './build.ts'
 import { context } from './context.ts'
 
@@ -33,6 +34,7 @@ type Hooks = {
   'astro:config:setup': (options: {
     config: Config
     addMiddleware: (middleware: { entrypoint: string; order: 'pre' | 'post' }) => void
+    injectRoute: (route: { pattern: string; entrypoint: string; prerender?: boolean }) => void
     updateConfig: (config: { vite: unknown }) => void
   }) => void
   'astro:routes:resolved': (options: { routes: AstroRoute[] }) => void
@@ -62,10 +64,16 @@ export const affordances = ({
   return {
     name: '@affordances/astro',
     hooks: {
-      'astro:config:setup': ({ config, addMiddleware, updateConfig }) => {
+      'astro:config:setup': ({ config, addMiddleware, injectRoute, updateConfig }) => {
         root = process.getBuiltinModule('node:url').fileURLToPath(config.root)
         site = config.site === undefined ? undefined : String(config.site)
         addMiddleware({ entrypoint: '@affordances/astro/middleware', order: 'pre' })
+        // the site index has no page of the app's: this route makes its url the app's, so the middleware answers it
+        injectRoute({
+          pattern: WELL_KNOWN_PATH,
+          entrypoint: '@affordances/astro/well-known',
+          prerender: false,
+        })
         updateConfig({
           vite: {
             // the server's copy goes through vite, so its middleware can import this module and the app's actions

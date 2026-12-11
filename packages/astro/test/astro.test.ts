@@ -113,6 +113,7 @@ test('the integration adds its middleware, md bundles it, and gives it the manif
     'src/pages/_cart.state.ts': 'export default {}',
   })
   const added: unknown[] = []
+  const injected: unknown[] = []
   let vite:
     | {
         ssr: unknown
@@ -123,12 +124,21 @@ test('the integration adds its middleware, md bundles it, and gives it the manif
   integration.hooks['astro:config:setup']({
     config: { root: new URL(`file://${root}/`), site: 'https://shop.example/base' },
     addMiddleware: (middleware) => added.push(middleware),
+    injectRoute: (route) => injected.push(route),
     updateConfig: ({ vite: given }) => {
       vite = given as typeof vite
     },
   })
   integration.hooks['astro:routes:resolved']({ routes: [page('/cart', 'src/pages/cart.astro')] })
   expect(added).toEqual([{ entrypoint: '@affordances/astro/middleware', order: 'pre' }])
+  // the site index's url is the app's, on demand, so it reaches the middleware
+  expect(injected).toEqual([
+    {
+      pattern: '/.well-known/affordances.json',
+      entrypoint: '@affordances/astro/well-known',
+      prerender: false,
+    },
+  ])
   expect(vite!.ssr).toEqual({ noExternal: ['@affordances/astro'] })
   const [plugin] = vite!.plugins
   const id = plugin!.resolveId('virtual:affordances/astro') as string
@@ -286,4 +296,38 @@ test('an action called from page code runs as the ui path does, with the request
   )
   expect(seen).toEqual([{ locals: { from: 'astro' }, via: 'ui' }])
   expect(() => context()).toThrow(/only there while a request runs/)
+})
+
+// astro without security.allowedDomains: the request's url is localhost and its port, whatever the Host
+const sent = (host: string, origin: string, extra: Record<string, string> = {}) =>
+  ({
+    request: new Request('http://localhost:4411/cart', {
+      method: 'POST',
+      headers: {
+        host,
+        origin,
+        'content-type': MEDIA_TYPE,
+        'x-affordances-via': 'ui',
+        ...extra,
+      },
+      body: JSON.stringify({ action: 'addToCart', input: { slug: 'tee' } }),
+    }),
+    url: new URL('http://localhost:4411/cart'),
+    locals: {},
+  }) as never
+test("with no origin configured, ui mode compares a page's Origin with the Host astro didn't trust; a configured one refuses a rebound name", async () => {
+  const unset = (await app({ origin: false })).onRequest
+  const viaOf = async (context: never) =>
+    (await unset(context, html)).headers.get('x-affordances-via')
+  // the Host it was sent to, as the browser's Origin names it
+  expect(await viaOf(sent('127.0.0.2:4411', 'http://127.0.0.2:4411'))).toBe('ui')
+  // not astro's localhost, which names no site
+  expect(await viaOf(sent('127.0.0.2:4411', 'http://localhost:4411'))).toBe('agent')
+  // configured: a rebound page (Host and Origin both a name of the attacker's) gets agent rules
+  const { onRequest } = await app({ site })
+  const rebound = await onRequest(
+    sent('evil.example', 'http://evil.example', { 'sec-fetch-site': 'same-origin' }),
+    html,
+  )
+  expect(rebound.headers.get('x-affordances-via')).toBe('agent')
 })

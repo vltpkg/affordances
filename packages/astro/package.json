@@ -22,6 +22,10 @@
     "./middleware": {
       "types": "./dist/middleware.d.ts",
       "default": "./dist/middleware.js"
+    },
+    "./well-known": {
+      "types": "./dist/well-known.d.ts",
+      "default": "./dist/well-known.js"
     }
   },
   "scripts": {
