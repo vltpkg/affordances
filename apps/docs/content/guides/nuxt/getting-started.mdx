@@ -102,7 +102,7 @@ The module answers each page's graph and its action calls at the page's own URL,
 
 Beside a page, `cart.state.server.ts` says what an agent sees and `cart.actions.server.ts` what it can do: `app/pages/cart.state.server.ts` beside `app/pages/cart.vue`. The module keeps them out of the router and out of the browser bundle. A page with a graph renders on demand: a prerendered page is a file, which can't answer an agent, so one with graph files fails `nuxt build`, naming the fix.
 
-In `run` or a state loader, `context().event` is the current request's h3 event, for its cookies. It works through AsyncLocalStorage, so on Cloudflare Workers the build needs Node compatibility (`nitro.cloudflare.nodeCompat`); without it, `context()` says so.
+In `run` or a state loader, `context().event` is the current request's h3 event, for its cookies. It works through AsyncLocalStorage, so on Cloudflare Workers the build needs Node.js compatibility: `nitro.cloudflare.nodeCompat`, wrangler's `nodejs_compat` flag, or a compatibility date from 2026-08-04 (in wrangler's config or nuxt.config's `compatibilityDate`). Nitro reads them at build; without one, `context()` says so.
 
 ### Render the page from its state
 

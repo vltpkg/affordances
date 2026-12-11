@@ -17,17 +17,18 @@ Each guide covers one framework, package or surface. New to Affordances? Start w
 
 ## What each framework supports
 
-|                                    | Next.js        | TanStack Start | Astro            | SvelteKit        | Nuxt             |
-| ---------------------------------- | -------------- | -------------- | ---------------- | ---------------- | ---------------- |
-| The page graph and agent calls     | Yes            | Yes            | Yes              | Yes              | Yes              |
-| A person's controls                | Server actions | UI mode        | UI mode          | Form actions     | UI mode          |
-| Forms that work without JavaScript | Yes            | No             | No               | Yes              | No               |
-| WebMCP tools in the browser        | Yes            | Yes            | Yes              | Yes              | Yes              |
-| Markdown twins (`/page.md`)        | Yes            | Yes            | Yes              | Yes              | Yes              |
-| Twins of prerendered pages         | On request     | Not covered    | Written at build | Written at build | Written at build |
-| A route's own `markdown.ts`        | Yes            | Not yet        | Not yet          | Not yet          | Not yet          |
-| Cloudflare Workers                 | Not tested     | Yes            | Yes              | Yes              | Yes              |
+|                                    | Next.js                  | TanStack Start | Astro            | SvelteKit        | Nuxt             |
+| ---------------------------------- | ------------------------ | -------------- | ---------------- | ---------------- | ---------------- |
+| The page graph and agent calls     | Yes                      | Yes            | Yes              | Yes              | Yes              |
+| A person's controls                | Server actions           | UI mode        | UI mode          | Form actions     | UI mode          |
+| Forms that work without JavaScript | Outside streamed content | No             | No               | Yes              | No               |
+| WebMCP tools in the browser        | Yes                      | Yes            | Yes              | Yes              | Yes              |
+| Markdown twins (`/page.md`)        | Yes                      | Yes            | Yes              | Yes              | Yes              |
+| Twins of prerendered pages         | On request               | Not covered    | Written at build | Written at build | Written at build |
+| A route's own `markdown.ts`        | Yes                      | Not yet        | Not yet          | Not yet          | Not yet          |
+| Cloudflare Workers                 | Not tested               | Yes            | Yes              | Yes              | Yes              |
 
 - **A person's controls:** on Next.js, a page's own buttons call its actions as server actions. On SvelteKit, they post native forms whose form actions run the action. On TanStack Start, Astro and Nuxt, they call through the page's client in UI mode, which runs only actions declared `ui: true` and needs JavaScript. SvelteKit uses UI mode too, for a control with no form.
+- **Forms without JavaScript:** a Next.js server action form posts with JavaScript off only when it's in the page's first HTML. A form inside streamed (`<Suspense>`) content arrives hidden, and Next's script reveals it, so with JavaScript off it never shows. The Next.js example streams its product page's add-to-cart form. On SvelteKit, every form action works with JavaScript off.
 - **Twins of prerendered pages:** a prerendered page is a file the host serves before any code runs. Astro, SvelteKit and Nuxt write its twin at build, and agents use its `.md` URL. On Next.js, md's route handler serves any page's twin on request. A page with a graph renders on demand on every framework.
 - **Cloudflare Workers:** each "Yes" is a framework whose example was built and probed on Workers' runtime, with its framework's own Node compatibility where AsyncLocalStorage needs it.
