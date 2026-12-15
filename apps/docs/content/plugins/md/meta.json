@@ -4,6 +4,7 @@
     "setup",
     "tanstack-start",
     "astro",
+    "sveltekit",
     "markers",
     "conversion",
     "markdown-file",

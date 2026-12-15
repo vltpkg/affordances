@@ -6,6 +6,7 @@
   "ignorePatterns": [
     "vlt-lock.json",
     "**/routeTree.gen.ts",
+    "**/.svelte-kit/**",
     "**/test/fixtures/**",
     "**/__snapshots__/**",
     "apps/bench/results/**",

@@ -1,0 +1,48 @@
+{
+  "name": "@affordances/svelte",
+  "version": "0.5.2",
+  "description": "Affordances for Svelte: WebMCP tools from the page graph, and <Affordance> markers",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vltpkg/affordances.git",
+    "directory": "packages/svelte"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "svelte": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./dev": {
+      "types": "./dist/dev.d.ts",
+      "svelte": "./dist/dev.js",
+      "default": "./dist/dev.js"
+    }
+  },
+  "scripts": {
+    "build": "svelte-package -i src -o dist",
+    "typecheck": "svelte-check --tsconfig tsconfig.json --fail-on-warnings",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@affordances/client": "workspace:*",
+    "@affordances/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@affordances/md": "workspace:*",
+    "@sveltejs/package": "^3.0.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "happy-dom": "^21.0.4",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9"
+  },
+  "peerDependencies": {
+    "svelte": ">=5.40"
+  }
+}

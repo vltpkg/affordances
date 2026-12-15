@@ -50,6 +50,27 @@ import { AgentMain, AgentText } from '@affordances/md/astro/components'
 </AgentMain>
 ```
 
+## Svelte
+
+The same five are Svelte 5 components in `@affordances/md/svelte`, with the same props; children are the default snippet:
+
+```svelte title="src/routes/products/[slug]/+page.svelte"
+<script lang="ts">
+  import { AgentMain, AgentText } from '@affordances/md/svelte'
+
+  let { data } = $props()
+</script>
+
+<AgentMain>
+  <h1>{data.product.name}</h1>
+  <AgentText md={data.product.variants.map((v) => v.sku).join(', ')}>
+    <VariantSwatches variants={data.product.variants} />
+  </AgentText>
+</AgentMain>
+```
+
+They ship as `.svelte` files, so your app's Svelte plugin compiles them. `svelte` is an optional peer of `@affordances/md`, so an app on another framework doesn't install it.
+
 ## The element
 
 For HTML no component renders, such as HTML you pass to [`htmlToMarkdown`](/docs/plugins/md/converter) yourself, write the element. Each component, in every framework, renders one:

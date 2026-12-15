@@ -1,0 +1,47 @@
+{
+  "name": "@affordances/sveltekit",
+  "version": "0.5.2",
+  "private": true,
+  "description": "Affordances for SvelteKit: the page graph and agent actions at each page's own URL, and form actions for no-JS forms",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vltpkg/affordances.git",
+    "directory": "packages/sveltekit"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@affordances/core": "workspace:*",
+    "@affordances/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/kit": "^3.5.2",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": ">=3.5"
+  }
+}

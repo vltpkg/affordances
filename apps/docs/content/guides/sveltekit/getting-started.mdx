@@ -1,0 +1,181 @@
+---
+title: Getting started
+description: Add md and the page graph to an existing SvelteKit app, from Markdown twins and prerendered pages to a page's state, actions, forms and controls.
+---
+
+You need a SvelteKit 3 app with Svelte 5, on Node (`adapter-node`) or Cloudflare Workers (`adapter-cloudflare`). The steps below add md, which serves every page as Markdown, then [the page graph](#the-page-graph).
+
+## 1. Install
+
+<Install pkgs="@affordances/md" />
+
+## 2. Add the Vite plugin
+
+```ts title="vite.config.ts"
+import { md } from '@affordances/md/sveltekit/vite'
+import { sveltekit } from '@sveltejs/kit/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [sveltekit(), md()],
+})
+```
+
+## 3. Put md's handle first
+
+```ts title="src/hooks.server.ts"
+import { mdHandle } from '@affordances/md/sveltekit'
+import { sequence } from '@sveltejs/kit/hooks'
+
+export const handle = sequence(mdHandle(), yourHandle)
+```
+
+First, because SvelteKit matches `/blog/post.md` to `/blog/[slug]` with `slug` set to `post.md`. With md first, no handle of yours sees a twin's URL.
+
+md renders a twin with `event.fetch`, in process, so your whole `handle` runs again for it, with the caller's cookie and authorization. A page you gate is gated for its Markdown too, with one exception:
+
+**Don't skip checks when `event.isSubRequest` is true.** `event.fetch` sets it on the page's render, so a handle that skips its checks for sub-requests skips them for twins too, and a gated page's Markdown is open. Gate on the request itself: its cookie, its authorization.
+
+## 4. Mark up a page
+
+md finds a page's content on its own. [Markers](/docs/plugins/md/markers) make it exact. On SvelteKit, they're components from `@affordances/md/svelte`:
+
+```svelte title="src/routes/products/[slug]/+page.svelte"
+<script lang="ts">
+  import { AgentText } from '@affordances/md/svelte'
+
+  let { data } = $props()
+</script>
+
+<AgentText md={data.product.variants.map((v) => v.sku).join(', ')}>
+  {#each data.product.variants as v}<span>{v.sku}</span>{/each}
+</AgentText>
+```
+
+The Markdown says `TEE-S, TEE-M`, while people still see the swatches.
+
+## 5. Check it
+
+Build and start the app, then ask for a page's twin:
+
+```bash
+curl localhost:3000/cart.md
+curl -H 'Accept: text/markdown' localhost:3000/cart
+```
+
+## Prerendered pages
+
+A page with `export const prerender = true` is a file the host serves without running your app, so its twin is a file too, written at build:
+
+- **With `prerender.crawl` on** (SvelteKit's default), the crawler follows each page's `<link rel="alternate">` to its twin, md answers, and SvelteKit writes the twin beside the page.
+- **With `prerender.crawl: false`,** list each prerendered page's twin in `prerender.entries`, such as `entries: ['*', '/pages/about.md']`. md can't add them itself.
+- **No `Accept: text/markdown` and no `Link` header:** the host serves the HTML before any code runs. Agents use the `.md` URL, which the `<link>` in the page's head names.
+- **The build's view of the page:** the page and its twin are rendered once, at build, with no visitor. Anything in them that depends on who's asking is baked as the build saw it, such as a header's cart count, which reads zero. Render a page on demand if that matters, or keep per-visitor parts out of it.
+
+## The page graph
+
+The graph gives each page's state and actions to agents at the page's own URL, and registers them as WebMCP tools in the browser. A person's own forms run the same actions as SvelteKit form actions, with or without JavaScript.
+
+### Add the plugin and the handle
+
+<Install pkgs="@affordances/sveltekit @affordances/svelte zod" />
+
+```ts title="vite.config.ts"
+import { md } from '@affordances/md/sveltekit/vite'
+import { affordances } from '@affordances/sveltekit/vite'
+import { sveltekit } from '@sveltejs/kit/vite'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [sveltekit(), md(), affordances({ name: 'Acme Store' })],
+})
+```
+
+```ts title="src/hooks.server.ts"
+import { mdHandle } from '@affordances/md/sveltekit'
+import { affordancesHandle } from '@affordances/sveltekit/server'
+import { sequence } from '@sveltejs/kit/hooks'
+
+export const handle = sequence(mdHandle(), affordancesHandle(), yourHandle)
+```
+
+`affordancesHandle` answers each page's graph and its action calls at the page's own URL, and `/.well-known/affordances.json`. Your server code imports `createAffordances`, `formAction`, `redirect` and `AffordancesError` from `@affordances/sveltekit`.
+
+### Describe a page
+
+Beside a route's `+page.svelte`, `state.server.ts` says what an agent sees and `actions.server.ts` what it can do. They're `.server` files, so SvelteKit never bundles them for the browser. A page with a graph renders on demand: a prerendered page is a file, which can't answer an agent, so a prerendered route with graph files fails the build, naming the fix.
+
+In `run` or a state loader, SvelteKit's own `getRequestEvent()` (from `$app/server`) is the current request, for its cookies. On Cloudflare Workers it needs AsyncLocalStorage, which `adapter-cloudflare` enables.
+
+### Keep your forms
+
+A page's own forms stay native forms. Each form action runs the page's action through `formAction`, so the form works with JavaScript off, and `use:enhance` makes it smooth when JavaScript is on:
+
+```ts title="src/routes/cart/+page.server.ts"
+import { formAction } from '@affordances/sveltekit'
+import { removeItem, updateQuantity } from './actions.server'
+
+export const actions = {
+  updateQuantity: formAction(updateQuantity),
+  removeItem: formAction(removeItem),
+}
+```
+
+`formAction` reads the form data into the action's input and validates it. A `redirect()` in `run` becomes SvelteKit's 303, and an invalid input or another `AffordancesError` becomes `fail()`, with the message in `form.error`.
+
+A form action is reachable the way a Next.js server action is: because your page wired it into a form. It runs a person's call, so expose, guards and confirm don't apply, and SvelteKit's CSRF check guards it. Keep that check on, and put the action's invariants in `run`.
+
+### Add the provider
+
+`@affordances/svelte`'s provider loads each page's graph and registers its actions as WebMCP tools. An agent's `confirm` action asks the person first:
+
+```svelte title="src/routes/+layout.svelte"
+<script lang="ts">
+  import { goto, refreshAll } from '$app/navigation'
+  import { page } from '$app/state'
+  import { AffordancesProvider } from '@affordances/svelte'
+
+  let { children } = $props()
+</script>
+
+<AffordancesProvider
+  path={page.url.pathname + page.url.search}
+  onDelta={async (delta) => {
+    await refreshAll()
+    if (delta.redirect) await goto(delta.redirect)
+  }}
+>
+  {@render children()}
+</AffordancesProvider>
+```
+
+Mark each form with `affordance()`, for agents that read the DOM: `<form method="POST" action="?/removeItem" use:enhance {...affordance('removeItem', { sku })}>`. A prerendered page has no query, so a layout that prerenders uses `page.url.pathname` alone while `building`.
+
+### UI mode
+
+A control with no form, such as a newsletter signup in the footer, calls its action from the browser with `getAffordances().call(name, input, { via: 'ui' })`. That needs JavaScript. UI mode runs only actions declared `ui: true`, and only from the site's own pages; anything else gets agent rules.
+
+The site's own origin comes from `affordancesHandle({ origin })`, then `AFFORDANCES_ORIGIN`, then the `paths.origin` you give `sveltekit()`, then `adapter-node`'s `ORIGIN`, then the request's URL. A configured origin is compared with a call's `Origin` header only, so a page reached under another host name gets agent rules. Without one, the request's URL comes from the Host header, so set `ORIGIN` (or an origin above) in production. A preview deploy's URL changes with each deploy: `affordancesHandle({ origin: false })` ignores `AFFORDANCES_ORIGIN` and `paths.origin` there.
+
+### Check it
+
+Build and start the app, then ask for a page as an agent would:
+
+```bash
+curl -H 'Accept: application/vnd.affordances+json' localhost:3000/cart
+```
+
+The response is the page's [graph](/docs/concepts/state). A call goes to the same URL:
+
+```bash
+curl localhost:3000/products/heavyweight-tee \
+  -H 'Content-Type: application/vnd.affordances+json' \
+  -d '{ "action": "addToCart", "input": { "sku": "TEE-BLK-M" } }'
+```
+
+## Next
+
+- [md on SvelteKit](/docs/plugins/md/sveltekit): the llms files, the options, and `mdHandle`'s.
+- [Markers](/docs/plugins/md/markers): all five, and what each does to the Markdown.
+- [Conversion](/docs/plugins/md/conversion): what md keeps and drops from a page.
+- [Expose](/docs/concepts/expose): choose who may call each action, and which need a person's approval.

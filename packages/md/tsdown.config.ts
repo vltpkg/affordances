@@ -21,6 +21,8 @@ export default defineConfig({
     'astro-middleware': 'src/astro-integration/middleware.ts',
     'astro-llms': 'src/astro-integration/llms.ts',
     'astro-endpoint': 'src/astro-integration/endpoint.ts',
+    sveltekit: 'src/sveltekit/index.ts',
+    'sveltekit-vite': 'src/sveltekit/vite.ts',
   },
   // the handler's routes import stays a package import, so the app's alias can replace it; tanstack-start's build
   // module is the app's, from md()'s vite plugin
@@ -29,5 +31,8 @@ export default defineConfig({
     'virtual:affordances-md/tanstack-start',
     'virtual:affordances-md/astro',
     'astro/fetch',
+    'virtual:affordances-md/sveltekit',
+    '$app/manifest',
+    '$app/env',
   ],
 })

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- apps/example's ThemeProvider (next-themes) sets data-theme from the system before paint; this does the same -->
+    <script>
+      const scheme = matchMedia('(prefers-color-scheme: dark)')
+      const apply = () =>
+        document.documentElement.setAttribute('data-theme', scheme.matches ? 'dark' : 'light')
+      apply()
+      scheme.addEventListener('change', apply)
+    </script>
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover" class="text-body flex min-h-full flex-col">
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

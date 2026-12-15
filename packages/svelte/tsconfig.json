@@ -1,0 +1,5 @@
+{
+  // svelte-check reads this (it brings its own typescript, 6, its peer): tsc can't read .svelte
+  "extends": "../../tsconfig.base.json",
+  "include": ["src", "test", "vitest.config.ts"]
+}
