@@ -9,9 +9,9 @@ import {
   NavigationMenuList,
   NavigationMenuTrigger,
 } from '@affordances/ui/components/navigation-menu'
-import { categories, categoryBlurbs, categoryHref } from '@/lib/content'
+import { categories, categoryBlurbs, categoryHref } from '@affordances/example-store/content'
 import { getSessionId } from '@/lib/session'
-import { cartCount } from '@/lib/store'
+import { cartCount } from '@affordances/example-store/store'
 import { AgentViewToggle } from './agent-view'
 import { ProductArt } from './product-art'
 import { SearchForm } from './search-form'

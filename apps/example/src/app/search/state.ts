@@ -1,5 +1,5 @@
 import { defineState } from '@/lib/affordances'
-import { searchProducts } from '@/lib/store'
+import { searchProducts } from '@affordances/example-store/store'
 import { listing } from '../state'
 
 export const loadSearch = (query: string) => ({

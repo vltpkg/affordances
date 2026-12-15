@@ -9,7 +9,7 @@ import {
   aliasPath,
   apiRoute,
   handlerPath,
-  handlerPrefix,
+  isExcluded,
   isLiteral,
   isPage,
   LINK,
@@ -19,17 +19,11 @@ import {
   suffixRegex,
   twinLocation,
 } from './rules.ts'
+import { mdPagePath } from '../server/rules.ts'
 
 export { MD_PATH, RENDER_HEADER, rewrites, type Has, type Rewrite, type Rewrites } from './rules.ts'
+export { mdPagePath } from '../server/rules.ts'
 export { mdPath }
-
-// the page a markdown request is for, from every shape next hands the handler: /api/affordances/md/x, /x.md,
-// /index.md, and /x asked for with Accept → /x and /. case-insensitive, like next's own matching
-export const mdPagePath = (pathname: string) =>
-  pathname
-    .replace(handlerPrefix, '')
-    .replace(/(^|\/)index\.md$/i, '/')
-    .replace(/\.md$/i, '') || '/'
 
 // the rewrites' own match, for a proxy.ts (next runs it before any rewrite): the handler url a markdown request
 // goes to, or undefined when it isn't one. a proxy can't see public/, so a real .md file there matches too
@@ -39,7 +33,9 @@ const markdownPage = (request: Request, url: URL) => {
   const asked = isPage(url.pathname) && matches(request, url, rewrites.beforeFiles[1]!)
   const suffixed = suffixRegex.test(url.pathname) && matches(request, url, rewrites.afterFiles[1]!)
   if (!asked && !suffixed) return undefined
-  return isLiteral(url.pathname) ? url.pathname : mdPagePath(url.pathname)
+  const page = isLiteral(url.pathname) ? url.pathname : mdPagePath(url.pathname)
+  // a page md({ exclude }) leaves alone isn't a markdown request: the proxy gates it as the page it is
+  return isExcluded(page) ? undefined : page
 }
 const handlerUrl = (page: string, url: URL) => new URL(handlerPath(page) + url.search, url)
 
@@ -67,6 +63,8 @@ export const mdLink = (request: Request): string | undefined => {
 const pageLink = (request: Request, url: URL, markdown: () => boolean) => {
   if (!isPage(url.pathname) || apiRoute.test(url.pathname)) return
   if (!matches(request, url, { missing: notOursOrRsc }) || markdown()) return
+  // a page md({ exclude }) leaves alone has no twin to point at
+  if (isExcluded(mdPagePath(url.pathname))) return
   // resolved, so a path that starts with //host (/.//evil.test/x is one) is never handed out as another site's link
   const twin = new URL(mdPath(url.pathname), url)
   if (twin.origin !== url.origin) return

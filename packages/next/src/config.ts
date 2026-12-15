@@ -2,6 +2,7 @@ import { watch } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import type { NextConfig } from 'next'
+import { graphLink } from '@affordances/core'
 import { MEDIA_TYPE, WELL_KNOWN_PATH } from '@affordances/protocol'
 import { findAppDir, generate } from './codegen.ts'
 import { API_PATH } from './constants.ts'
@@ -165,7 +166,7 @@ export const withAffordances = <C extends Config>(
     headers: async () => [
       ...entries.map(({ route }) => ({
         source: toSource(route),
-        headers: [{ key: 'Link', value: '<?affordances=1>; rel="affordances"' }],
+        headers: [{ key: 'Link', value: graphLink }],
       })),
       ...((await nextConfig.headers?.()) ?? []),
     ],

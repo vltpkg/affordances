@@ -1,0 +1,166 @@
+import { MEDIA_TYPE, type Delta, type Graph } from '@affordances/protocol'
+import { getModelContext } from './model-context.ts'
+
+export type AffordancesState = {
+  // this page's graph, or null while it loads or when the page has none
+  graph: Graph | null
+  // the most recent call's delta, for the dev overlay
+  lastDelta: Delta | null
+}
+
+export type CallOptions = {
+  // who's calling: 'ui' when a person's own control calls the action through the endpoint, not an agent. a claim the
+  // server records, never a trust signal
+  via?: 'ui'
+}
+
+export type AffordancesHandlers = {
+  // after every call, e.g. to refresh server-rendered UI (next: router.refresh)
+  onDelta?: (delta: Delta) => void
+  // asked before a `confirm` action runs; resolve true to go ahead. window.confirm by default
+  confirm?: (message: string) => boolean | Promise<boolean>
+}
+
+export type AffordancesClientOptions = AffordancesHandlers & {
+  // the current page's path and query; change it with setPath on navigation so the graph and tools follow
+  path: string
+  // where the page's graph and calls go: the page's own url by default. for a page the server can't answer at its url
+  // (a prerendered one), map it to a url that can
+  endpoint?: (path: string) => string
+}
+
+export type AffordancesClient = {
+  // the current state; the same object until it changes
+  get: () => AffordancesState
+  // called now with the current state, then on every change; returns the unsubscribe
+  subscribe: (listener: (state: AffordancesState) => void) => () => void
+  // calls an action on this page as an agent would, confirming `confirm` actions with the person first
+  call: (action: string, input?: unknown, options?: CallOptions) => Promise<Delta>
+  // refetches the graph, e.g. after a person changed the page through a form
+  refresh: () => Promise<void>
+  setPath: (path: string) => void
+  // replaces both handlers, e.g. when a component's props change; registered tools pick them up without re-registering
+  setHandlers: (handlers: AffordancesHandlers) => void
+  // loads the graph and registers every available action as a WebMCP tool, again whenever the graph changes, until
+  // the returned function is called. nothing touches the network or the DOM before this, so it's safe during SSR
+  connect: () => () => void
+}
+
+const ask = (message: string) => window.confirm(message)
+
+const post = (url: string, body: object, { via }: CallOptions) =>
+  fetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': MEDIA_TYPE,
+      accept: MEDIA_TYPE,
+      ...(via && { 'x-affordances-via': via }),
+    },
+    body: JSON.stringify(body),
+  }).then((response) => response.json() as Promise<Delta>)
+
+export const createAffordancesClient = ({
+  path: initialPath,
+  endpoint = (path) => path,
+  ...initialHandlers
+}: AffordancesClientOptions): AffordancesClient => {
+  let path = initialPath
+  let { onDelta, confirm = ask } = initialHandlers
+  let state: AffordancesState = { graph: null, lastDelta: null }
+  const listeners = new Set<(state: AffordancesState) => void>()
+  // the load in flight, aborted by the next one, so a slow response for an earlier path never lands
+  let loading: AbortController | undefined
+  // the live tool registrations: aborting unregisters every one
+  let tools: AbortController | undefined
+  let connected = false
+
+  const set = (next: Partial<AffordancesState>) => {
+    state = { ...state, ...next }
+    for (const listener of listeners) listener(state)
+    if ('graph' in next) register()
+  }
+
+  const load = async () => {
+    loading?.abort()
+    const controller = (loading = new AbortController())
+    const response = await fetch(endpoint(path), {
+      headers: { accept: MEDIA_TYPE },
+      signal: controller.signal,
+    })
+    const isGraph = response.ok && response.headers.get('content-type')?.includes(MEDIA_TYPE)
+    const graph = isGraph ? ((await response.json()) as Graph) : null
+    if (!controller.signal.aborted) set({ graph })
+  }
+
+  const call = async (action: string, input?: unknown, options: CallOptions = {}) => {
+    // the page this call is for: a person who navigates while deciding approved this page's action, not the next one's
+    const url = endpoint(path)
+    let delta = await post(url, { action, input }, options)
+    if (delta.error?.code === 'confirm_required' && (await confirm(delta.error.message)))
+      delta = await post(url, { action, input, confirm: true }, options)
+    set({ lastDelta: delta })
+    onDelta?.(delta)
+    await load().catch(() => {})
+    return delta
+  }
+
+  // every available action on the page becomes a WebMCP tool, replacing the last graph's
+  const register = () => {
+    tools?.abort()
+    tools = undefined
+    const modelContext = getModelContext()
+    if (!connected || !modelContext || !state.graph) return
+    const controller = (tools = new AbortController())
+    for (const action of state.graph.actions) {
+      if (!action.available) continue
+      try {
+        Promise.resolve(
+          modelContext.registerTool(
+            {
+              name: action.name,
+              description: action.description,
+              inputSchema: action.input,
+              annotations: {
+                readOnlyHint: action.readOnly ?? false,
+                consequentialHint: action.expose === 'confirm',
+              },
+              execute: async (input) => JSON.stringify(await call(action.name, input)),
+            },
+            { signal: controller.signal },
+          ),
+        ).catch(() => {})
+      } catch {
+        // a tool the browser refused (e.g. a name it already has) shouldn't stop the rest
+      }
+    }
+  }
+
+  return {
+    get: () => state,
+    subscribe: (listener) => {
+      listeners.add(listener)
+      listener(state)
+      return () => void listeners.delete(listener)
+    },
+    call,
+    refresh: load,
+    setHandlers: (handlers) => {
+      ;({ onDelta, confirm = ask } = handlers)
+    },
+    setPath: (next) => {
+      if (next === path) return
+      path = next
+      if (connected) load().catch(() => {})
+    },
+    connect: () => {
+      connected = true
+      load().catch(() => {})
+      register()
+      return () => {
+        connected = false
+        loading?.abort()
+        register()
+      }
+    },
+  }
+}

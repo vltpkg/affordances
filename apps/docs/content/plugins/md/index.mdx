@@ -1,6 +1,6 @@
 ---
 title: Markdown for every page
-description: "@affordances/md serves every page of a Next.js app as Markdown, at /page.md and to Accept: text/markdown, from the page's own render."
+description: "@affordances/md serves every page of your app as Markdown, at /page.md and to Accept: text/markdown, from the page's own render. Next.js is the first framework it supports."
 ---
 
 Agents that don't speak the Affordances protocol still read pages, and most of a page's HTML is chrome they have to wade through. `@affordances/md` gives every page a Markdown twin: its content, without navigation, scripts, or controls.
@@ -13,6 +13,8 @@ curl -H 'Accept: text/markdown' https://store.example.com/products/tee
 ```
 
 This site runs on it: add `.md` to any page's URL.
+
+The converter, [`htmlToMarkdown`](/docs/plugins/md/converter), works on any HTML. Serving each page's twin takes an adapter for your framework, and Next.js is the first, so the setup below is for a Next.js app.
 
 - [Setup](/docs/plugins/md/setup): the config plugin and the route handler.
 - [Markers](/docs/plugins/md/markers): say exactly what to keep and what to leave out.

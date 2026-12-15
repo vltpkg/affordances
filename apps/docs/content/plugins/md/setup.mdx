@@ -3,7 +3,7 @@ title: Setup
 description: Add the md plugin to your Next.js config, then the route handler that renders and converts pages.
 ---
 
-It needs Next.js 16 or later, with the App Router. `partialPrefetching` is a Next 16.3 option; the rest, `cacheComponents`, `cacheLife` profiles, `forbidden()` and `unauthorized()`, and `proxy.ts`, works from 16.0.
+This page sets md up in a Next.js app, the first framework it supports. It needs Next.js 16 or later, with the App Router. `partialPrefetching` is a Next 16.3 option; the rest, `cacheComponents`, `cacheLife` profiles, `forbidden()` and `unauthorized()`, and `proxy.ts`, works from 16.0.
 
 With the Affordances graph, add `md()` to `withAffordances`'s plugins:
 
@@ -45,7 +45,22 @@ export const GET = createMdHandler({ maxBytes: 32 * 1024 * 1024, timeout: 20_000
 
 The rest of its options (`origin`, `headers`, `append`, `linkTwins`) are in [Caching and privacy](/docs/plugins/md/caching).
 
-The handler fetches each page from the request's own origin. `next start` builds that from its own hostname and port, never from the `Host` header, so a caller can't point it at another server. With `experimental.trustHostHeader` (Vercel sets it, behind its own edge) or a custom server, `Host` decides it: behind a proxy of your own that passes `Host` through, set `AFFORDANCES_MD_ORIGIN` to the URL the server reaches itself at, such as `http://localhost:3000`.
+## Your site's URL
+
+md uses two origins: the one its links name, and the one it fetches your pages from. They're set separately, and the second never appears in what md answers.
+
+**The links** (a twin's `url` and canonical `Link`, every link in llms.txt and llms-full.txt) name your site:
+
+1. `md({ site: 'https://shop.example' })` in `next.config` (or `withMd(nextConfig, { site })`).
+2. `AFFORDANCES_ORIGIN`, read as the server runs.
+3. On Vercel, the request's own URL, since Vercel sets its `Host` and scheme.
+4. Otherwise none: links are relative to the site (`/cart.md`), and the server says once to set a site.
+
+md never builds them from the request elsewhere. `next start` builds a request's URL from its own hostname (`localhost` behind a proxy), and `trustHostHeader` or a custom server builds it from the `Host` header, which anyone can send.
+
+**The fetch** goes to `AFFORDANCES_MD_ORIGIN` or the handler's `origin` option, else to Next's own host over `http:`. On Vercel it's the request's own URL. `next start` builds that host from its own hostname and port, never from the `Host` header, so a caller can't point the fetch at another server, and a forged `X-Forwarded-Proto` can't make it `https:`. With `experimental.trustHostHeader` off Vercel, or a custom server, `Host` decides it: behind a proxy of your own that passes `Host` through, set `AFFORDANCES_MD_ORIGIN` to the URL the server reaches itself at, such as `http://localhost:3000`.
+
+`next start` gives md a request URL on `localhost:<port>` whatever address it binds. So when it binds another address (`next start -H 10.0.0.5`, or `HOSTNAME`), nothing answers on `localhost` and every twin is a `502`: set `AFFORDANCES_MD_ORIGIN` to the address it binds, `http://10.0.0.5:3000`.
 
 ## Routing
 
@@ -101,6 +116,29 @@ An alias doesn't route anything. Your proxy or rewrite still sends the page ther
 - Name every param in a source (`:id(\d+)`, not `(\d+)`): Next leaves unnamed params out of a header's values, so a source with one gets no `Link` header, and `md()` says so when the config loads.
 - It's matched the way Next routes a page: case-sensitively and with no empty segment. `/Package/@babel/core.md` gets the page's HTML converted, never `markdown.ts`.
 - The handler reads it against the URL that was requested, which is the URL your proxy gated, so nothing a request sends can choose a route. A request made straight to `/api/affordances/md/…` still never runs a `markdown.ts`.
+
+## Pages md leaves alone
+
+Some of an app isn't for agents to read as Markdown: an admin UI, or an API that serves its own formats. List those URLs as `exclude`, as Next sources:
+
+```ts title="next.config.ts"
+export default withMd(nextConfig, { exclude: ['/admin/:path*', '/payload-api/:path*'] })
+```
+
+An excluded URL gets what it would get without md:
+
+- **No twin:** `/admin/users.md` and `/admin/users` asked for with `Accept: text/markdown` get exactly what Next serves for that URL. Here that's the admin page for `users.md`, and the admin page; for a `.md` URL nothing serves, it's Next's 404.
+- **No `Link` header**, and no twin links to it in other pages' Markdown.
+- **No entry in `llms.txt` or `llms-full.txt`**, even when `pages()` or `sections()` names it. A link you write as an object (`{ url, title }`) is yours, and stays.
+
+The sources:
+
+- **How they're matched:** like [`literalMd`](#pages-whose-url-ends-in-md)'s (Next's rewrite syntax, case-insensitive), against the page a request is for. So `'/admin/:path*'` covers `/admin`, `/admin/users` and `/admin/users.md`.
+- **Invalid ones:** a source Next would reject throws when the config loads.
+- **What they win over:** `literalMd`, an [alias](#public-urls-your-proxy-maps-onto-routes) (matched by its public URL, as it's requested), and a route's [`markdown.ts`](/docs/plugins/md/markdown-file), which doesn't run.
+- **Part of a route:** a route `exclude` covers wholly gets no `Link` rule at all. One it covers in part (`'/docs/drafts/:path*'` under `app/docs/[...slug]`) keeps its rule, and one more rule, after the app's own, sets the excluded URLs' `Link` to the app's own value without md's: `withAffordances`' `rel="affordances"` stays. A `Link` rule of the app's that covers only part of the excluded URLs, or applies under a condition (`has`, `missing`), can't be kept on just those: `md()` says so when the config loads, and they get no `Link`; set it from your `proxy.ts` there.
+
+Next's rewrites still send an excluded `.md` or `Accept` request to the Markdown route, which answers it with the URL as it was asked for: one more request through your server, never a conversion. [`mdProxy`](#with-a-proxyts) and `mdRewrite` treat it as the page request it is.
 
 ## Advertise it
 

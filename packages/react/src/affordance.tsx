@@ -1,3 +1,5 @@
+import { affordance } from '@affordances/client'
+
 // no 'use client': in a server component, `action` is the real defineAction function and carries its name
 const AFFORDANCES = Symbol.for('affordances.action')
 
@@ -20,11 +22,7 @@ export const Affordance = ({ action, name, input, children }: AffordanceProps) =
       '<Affordance action> needs an action from defineAction, used in a server component. In a client component, pass name="…" instead.',
     )
   return (
-    <span
-      data-affordances-action={resolved}
-      data-affordances-input={input && JSON.stringify(input)}
-      style={{ display: 'contents' }}
-    >
+    <span {...affordance(resolved, input)} style={{ display: 'contents' }}>
       {children}
     </span>
   )

@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { deployedAt } from './next-site.ts'
 import { CACHE_LIFE_ENV, cacheControlFor, PROFILES } from '../src/next/cache.ts'
 import { type Config, createMdHandler, md } from '../src/next/index.ts'
 import { ROUTES_ENV } from '../src/next/routes.ts'
@@ -60,6 +61,7 @@ test("publicCache's Cache-Control is what next sends for a page cached with that
 })
 
 const site = 'https://shop.test'
+deployedAt(site)
 const ROUTE = '/x/[pkg]'
 const page = (body: string) =>
   `<html><head><title>Express</title></head><body><main>${body}</main></body></html>`

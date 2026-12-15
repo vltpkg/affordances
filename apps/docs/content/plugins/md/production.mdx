@@ -3,6 +3,8 @@ title: Running in production
 description: What the Markdown route answers and why, what each header says, what it costs, and what it logs.
 ---
 
+_This page covers Next.js, the first framework `@affordances/md` supports._
+
 The Markdown route renders each page from your own server, converts it, and answers. Everything below is what it does in production, so you can tell an expected answer from one to act on.
 
 ## Next.js versions
@@ -22,6 +24,7 @@ So an uncached twin takes about as long as its page's own render and transfer, p
 - **No page request at all** when the route's [`markdown.ts`](/docs/plugins/md/markdown-file) default export answers, or when an anonymous `Accept: text/markdown` request gets a `307` to the twin.
 - **Slots:** a page with [slots](/docs/plugins/md/markdown-file#slots) runs the fills it rendered in parallel, after the page.
 - **[`literalMd`](/docs/plugins/md/setup#pages-whose-url-ends-in-md) routes** cost a second render when the exact URL answers `404`.
+- **[Excluded](/docs/plugins/md/setup#pages-md-leaves-alone) URLs:** a `.md` or `Accept: text/markdown` request for one is the route's request plus one of the URL as it was asked for, answered as it came, never converted.
 - **Limits:**
   - `timeout`, 10 s by default, covers the whole render.
   - `maxBytes`, 16 MiB by default, limits the HTML kept after the Flight data is taken out.
@@ -84,7 +87,7 @@ The route's own Markdown answers vary on `Accept`, and a twin also varies on `Ac
 
 ## Where it fetches from
 
-- **The origin:** `origin`, then `AFFORDANCES_MD_ORIGIN`, then the request's own. md never reads `Host` or `X-Forwarded-*` itself. The request's own origin is the one Next gives it: `next start` builds it from its own host and port, and `trustHostHeader` (Vercel sets it) or a custom server builds it from `Host`. [Setup](/docs/plugins/md/setup) says when to set `AFFORDANCES_MD_ORIGIN`.
+- **The origin:** `origin`, then `AFFORDANCES_MD_ORIGIN`, then Next's own host over `http:` (on Vercel, the request's own). md never reads `Host` or `X-Forwarded-*` itself, and the fetch origin never appears in an answer. The request's own host is the one Next gives it: `next start` builds it from its own host and port, and `trustHostHeader` (Vercel sets it) or a custom server builds it from `Host`. [Setup](/docs/plugins/md/setup#your-sites-url) says when to set `AFFORDANCES_MD_ORIGIN`, and how the links' `site` differs.
 - **Caller headers:** the caller's `cookie`, `authorization` and `accept-language` go along, so a signed-in visitor gets their own page. The route's `headers` option adds the rest, such as Vercel's [protection bypass](/docs/plugins/md/caching#on-vercel).
 - **The llms handlers:** they send only their own `headers` option, so they render the public site.
 

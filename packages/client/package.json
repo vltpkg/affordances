@@ -1,0 +1,37 @@
+{
+  "name": "@affordances/client",
+  "version": "0.5.2",
+  "description": "Affordances in the browser, for any framework: the page graph, action calls, WebMCP tools, and control markers",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vltpkg/affordances.git",
+    "directory": "packages/client"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./dev": {
+      "types": "./dist/dev.d.ts",
+      "default": "./dist/dev.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@affordances/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4"
+  }
+}

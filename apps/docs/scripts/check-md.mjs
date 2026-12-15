@@ -1,5 +1,7 @@
 // checks a running build of the docs: every sitemap page's markdown twin, the links in llms.txt, and the
 // redirects from old urls. usage: node scripts/check-md.mjs http://localhost:3117
+import { existsSync, readFileSync } from 'node:fs'
+
 const base = process.argv[2] ?? 'http://localhost:3000'
 const failures = []
 const fail = (why) => failures.push(why)
@@ -33,10 +35,28 @@ const banned = [
   'deno add',
 ]
 
+// chrome never comes from a page's own source, but a page can name a banned phrase on purpose: page-actions documents
+// Copy Page, and conversion shows a pnpm command in an example. so a twin may hold a phrase as often as its source
+// does, plus once more when the title has it (the twin repeats the title as its h1), and one more is a leak
+const content = `${import.meta.dirname}/../content`
+const sourceOf = (path) => {
+  if (!path.startsWith('/docs')) return ''
+  const rest = path.slice('/docs'.length).replace(/^\//, '')
+  const files = rest
+    ? [`${rest}.mdx`, `${rest}.md`, `${rest}/index.mdx`, `${rest}/index.md`]
+    : ['index.mdx']
+  const file = files.find((f) => existsSync(`${content}/${f}`))
+  return file ? readFileSync(`${content}/${file}`, 'utf8') : ''
+}
+const count = (text, phrase) => text.split(phrase).length - 1
+const allowed = (source, phrase) =>
+  count(source, phrase) + count(source.match(/^title: *(.*)$/m)?.[1] ?? '', phrase)
+
 const sitemap = await (await fetch(`${base}/sitemap.xml`)).text()
 const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1]).pathname)
 
 for (const path of paths) {
+  const source = sourceOf(path)
   const html = await (await fetch(base + path)).text()
   const title = (html.match(/<h1[^>]*>(.*?)<\/h1>/s)?.[1] ?? '').replace(/<[^>]+>/g, '').trim()
   for (const [how, res] of [
@@ -49,7 +69,11 @@ for (const path of paths) {
     if (!md.startsWith('---\n')) fail(`${where}: no frontmatter`)
     const h1 = md.match(/^# (.+)$/m)?.[1]
     if (h1 !== title) fail(`${where}: h1 "${h1}" vs page "${title}"`)
-    for (const b of banned) if (md.includes(b)) fail(`${where}: contains "${b}"`)
+    for (const b of banned)
+      if (count(md, b) > allowed(source, b))
+        fail(
+          `${where}: contains "${b}" ${count(md, b)} times, its source allows ${allowed(source, b)}`,
+        )
     // every opening fence names its language
     let open = null
     for (const line of md.split('\n')) {

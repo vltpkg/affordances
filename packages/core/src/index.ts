@@ -3,6 +3,7 @@ export {
   createAffordances,
   defineAction,
   defineState,
+  invokeFromUi,
   isAction,
   isState,
   type Action,
@@ -22,3 +23,4 @@ export {
 export { AffordancesError, redirect } from './errors.ts'
 export { createHandler, type HandlerOptions, type Manifest } from './handler.ts'
 export { compile, match, sort, type CompiledRoute, type Segment } from './route.ts'
+export { graphLink, wantsGraph } from './negotiate.ts'

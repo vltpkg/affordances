@@ -1,5 +1,5 @@
 import { defineState } from '@/lib/affordances'
-import { formatPrice, getOrders } from '@/lib/store'
+import { formatPrice, getOrders } from '@affordances/example-store/store'
 
 export const loadOrders = (sid: string | null) => ({
   orders: getOrders(sid).map((order) => ({

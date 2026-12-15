@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { cn } from 'cn'
 import type { listing } from '@/app/state'
-import { getReviews } from '@/lib/content'
+import { getReviews } from '@affordances/example-store/content'
 import { ProductArt } from './product-art'
 import { Stars } from './rating'
 

@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { deployedAt } from './next-site.ts'
 import { createLlmsTxtHandler } from '../src/next/index.ts'
 import { ALIASES_ENV, ROUTES_ENV } from '../src/next/routes.ts'
 
 // prose in llms.txt: the intro under its title and an intro per section, each with its links resolved and pointed at
 // their twins as a page's are, since an agent reads llms.txt away from the site
 const site = 'https://shop.test'
+deployedAt(site)
 const page = (title: string) =>
   `<html><head><title>${title}</title></head><body><main><p>x</p></main></body></html>`
 beforeEach(() => {

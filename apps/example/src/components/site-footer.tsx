@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { categories, categoryHref } from '@/lib/content'
+import { categories, categoryHref } from '@affordances/example-store/content'
 import { Newsletter } from './newsletter'
 
 // the store's own pages beyond the shop aren't built in the demo; these hrefs are where a shop keeps them

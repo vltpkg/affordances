@@ -45,6 +45,9 @@ const markdownOptions: Partial<PluginOptions> = {
   entryFileName: 'index',
   modulesFileName: 'reference',
   outputFileStrategy: 'modules',
+  // a nested export (next/llms) is a page beside its parent's (next-llms.md beside next.md), never a folder of the
+  // same name as that page, which the docs nav can't tell apart from it
+  flattenOutputFiles: true,
   excludeScopesInPaths: true,
   useCodeBlocks: true,
   hideBreadcrumbs: true,

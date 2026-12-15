@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@affordances/core": "workspace:*",
+    "@affordances/example-store": "workspace:*",
     "@affordances/md": "workspace:*",
     "@affordances/next": "workspace:*",
     "@affordances/protocol": "workspace:*",

@@ -6,8 +6,14 @@ import { cn } from 'cn'
 import { ProductArt } from '@/components/product-art'
 import { ProductList } from '@/components/product-list'
 import { Stars } from '@/components/rating'
-import { categories, categoryBlurbs, categoryHref, getReviews, testimonials } from '@/lib/content'
-import { listProducts } from '@/lib/store'
+import {
+  categories,
+  categoryBlurbs,
+  categoryHref,
+  getReviews,
+  testimonials,
+} from '@affordances/example-store/content'
+import { listProducts } from '@affordances/example-store/store'
 import { loadIndex } from './state'
 
 // stock changes as orders come in, so the list renders per request

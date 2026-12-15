@@ -11,7 +11,7 @@ Affordances takes a third path. Every page that opts in answers in two formats a
 
 The action a person triggers by clicking a button is the same action an agent calls. You write it once with `defineAction`, next to the page, and it becomes:
 
-- a server action your components call, the same as any other;
+- the function your components call (on Next.js, a server action), the same as any other;
 - an HTTP endpoint at the page's own URL, for headless agents;
 - a WebMCP tool, registered in the browser while the page is open;
 - an MCP tool, through `@affordances/mcp`, for Claude, Cursor, and other MCP clients.
@@ -24,7 +24,7 @@ Agents don't get a parallel world. A graph is built for whoever asked, with thei
 
 ## Safe by default
 
-Nothing is reachable by agents until you say so. An action without `expose` stays a plain server action. Actions that spend money or can't be undone use `expose: 'confirm'`, which refuses to run until the caller resends with `confirm: true`, after showing the person a summary. Every agent call is validated, then guarded, then run, in that order. See [Security](/docs/guides/security).
+Nothing is reachable by agents until you say so. An action without `expose` stays a plain function for your own UI, which isn't private: on Next.js it's a server action anyone using your site can call, so check the session and ownership in `run`. Actions that spend money or can't be undone use `expose: 'confirm'`, which refuses to run until the caller resends with `confirm: true`, after showing the person a summary. Every agent call is validated, then guarded, then run, in that order. See [Security](/docs/guides/security).
 
 ## What Affordances is not
 

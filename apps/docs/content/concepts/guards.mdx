@@ -45,4 +45,4 @@ Input is always valid by the time the guard sees it, and the action never runs b
 
 ## The UI path
 
-When your own components call the server action, it validates the input and runs. It doesn't evaluate `guard` or check `expose`: those protect the agent path, and your UI already decides what to render. If a check must hold for people too, such as stock at the moment of purchase, enforce it inside `run` as well.
+When your own UI calls the action (on Next.js, as a server action), it validates the input and runs. It doesn't evaluate `guard` or check `expose`: those protect the agent path, and your UI already decides what to render. If a check must hold for people too, such as stock at the moment of purchase, enforce it inside `run` as well.

@@ -1,6 +1,6 @@
 ---
 title: Actions
-description: One defineAction call describes something a person or an agent can do on a page, and returns the server action that does it.
+description: One defineAction call describes something a person or an agent can do on a page, and returns the function that does it, which on Next.js is a server action.
 ---
 
 An action is a named operation on a page, with a typed input. You define it in the route's `actions.ts`, which must start with `'use server'`:
@@ -30,7 +30,7 @@ export const addToCart = defineAction({
 })
 ```
 
-`defineAction` returns an async function: a valid server action. Pass it to `<form action>`, call it from a client component, or use it with `useActionState`. It accepts a plain object, a `FormData`, or `(previousState, FormData)`, and validates the input against the schema before `run` sees it.
+`defineAction` returns an async function. On Next.js it's a valid server action: pass it to `<form action>`, call it from a client component, or use it with `useActionState`. It accepts a plain object, a `FormData`, or `(previousState, FormData)`, and validates the input against the schema before `run` sees it.
 
 The same export carries the action's metadata. Codegen finds it by its `name`, which must be a string literal, and the route handler uses it to describe and run the action for agents.
 
@@ -62,7 +62,7 @@ Each exposed action appears in the page's graph as a descriptor:
 | --------- | ----------------- | --------------------------------------------------------------------------------- |
 | `session` | `Session \| null` | What your `auth` resolver returned. Assignable, so an action can start a session. |
 | `request` | `Request`         | The incoming request, when there is one                                           |
-| `via`     | `'ui' \| 'agent'` | `'ui'` when a component called the server action, `'agent'` when the handler did  |
+| `via`     | `'ui' \| 'agent'` | `'ui'` when your own UI called the action, `'agent'` when the handler did         |
 
 An action that starts a session, such as an anonymous cart, assigns `ctx.session`. The handler reloads the page's state with the same context after `run`, so the new session's data shows up in the delta:
 

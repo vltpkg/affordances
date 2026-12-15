@@ -3,6 +3,8 @@ title: Caching and privacy
 description: The Markdown is the page that caller would see, and it's only cached when the page is public.
 ---
 
+_This page covers Next.js, the first framework `@affordances/md` supports._
+
 Markdown is `private, no-store` unless it's the anonymous `.md` twin, and either its page is public or its route opts in:
 
 - the page's own caching (a static page, or `'use cache'` with `cacheLife`) flows to its `.md`;
@@ -194,7 +196,7 @@ export const GET = createMdHandler({
 
 ## Behind a proxy
 
-The handler fetches pages from the request's own origin. When a proxy changes it, set `AFFORDANCES_MD_ORIGIN`, or build the handler with options:
+The handler fetches pages from Next's own host over `http:`. When a proxy changes it, set `AFFORDANCES_MD_ORIGIN`, or build the handler with options. This is only where md fetches; the URL your links name is [`site`](/docs/plugins/md/setup#your-sites-url):
 
 ```ts title="app/api/affordances/md/[[...path]]/route.ts"
 import { createMdHandler } from '@affordances/md/next'
@@ -202,13 +204,13 @@ import { createMdHandler } from '@affordances/md/next'
 export const GET = createMdHandler({ origin: 'http://localhost:3000', timeout: 5000 })
 ```
 
-| Option     | Default       | Description                                                             |
-| ---------- | ------------- | ----------------------------------------------------------------------- |
-| `origin`   | the request's | Where to fetch pages from                                               |
-| `timeout`  | `10000`       | Milliseconds before converting what has streamed, or answering `504`    |
-| `maxBytes` | 16 MiB        | The most HTML it keeps from a page, Flight data aside, or answers `413` |
-| `headers`  | none          | More headers on the page fetch: an object, or `(request) => headers`    |
-| `append`   | none          | More Markdown after the page's, such as an actions summary              |
+| Option     | Default    | Description                                                             |
+| ---------- | ---------- | ----------------------------------------------------------------------- |
+| `origin`   | Next's own | Where to fetch pages from, never named in an answer                     |
+| `timeout`  | `10000`    | Milliseconds before converting what has streamed, or answering `504`    |
+| `maxBytes` | 16 MiB     | The most HTML it keeps from a page, Flight data aside, or answers `413` |
+| `headers`  | none       | More headers on the page fetch: an object, or `(request) => headers`    |
+| `append`   | none       | More Markdown after the page's, such as an actions summary              |
 
 `headers` are set after the forwarded ones, for a request the render needs that the caller didn't send, such as `x-vercel-protection-bypass` on a protected preview. A `cookie` or `authorization` here applies only to a request that sent neither: a signed-in person's Markdown is rendered with their own credentials alone, never the service account's, so it never shows more than they could see, while an anonymous request renders with the service's. It's all or nothing, so a visitor carrying any cookie, even an unrelated one (analytics, consent), is rendered without the option's credentials, as if there were none; it fails closed. On a protected preview whose bypass rides on a `cookie` or `authorization` here, that visitor's Markdown may be the protection or login page rather than the content; a bypass in its own header, such as `x-vercel-protection-bypass`, isn't a credential and always applies, so use one of those for a protected preview. Either way the Markdown is private, and a cookie set in answer to the service's never goes out. Put a service account's credentials in `cookie` or `authorization`: the handler can't tell any other header (an `x-api-key`) is one, so it wouldn't keep a person's request from using it, nor treat the response as theirs. The `llms.txt` and `llms-full.txt` handlers take it too: they render anonymously, so its credentials always apply there, and the files are then `private, no-store`.
 

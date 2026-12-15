@@ -1,5 +1,5 @@
 import { createLlmsTxtHandler } from '@affordances/md/next'
-import { listProducts } from '@/lib/store'
+import { listProducts } from '@affordances/example-store/store'
 
 // the site index names every route; the product pages behind /products/[slug] come from the catalog
 export const GET = createLlmsTxtHandler({

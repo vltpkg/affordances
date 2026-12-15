@@ -16,14 +16,18 @@ const readPkg = (cwd) => {
 
 /**
  * exports point at tsdown's output; each `./dist/<name>.js` was built from the entry tsdown was given,
- * which is `src/<name>.ts(x)` or `src/<name>/index.ts` (see each package's tsdown.config.ts)
+ * which is `src/<name>.ts(x)` or `src/<name>/index.ts`, or for a nested export a flat name for a nested file:
+ * `next-llms` from `src/next/llms.ts`, `react-client` from `src/react/client.ts` (see each package's
+ * tsdown.config.ts)
  * @param {string} cwd
  * @param {string} dist
  */
 const sourceOf = (cwd, dist) => {
   const name = dist.match(/^\.\/dist\/(.+)\.js$/)?.[1]
   if (!name) return
-  return [`src/${name}.ts`, `src/${name}.tsx`, `src/${name}/index.ts`]
+  const nested = name.replace('-', '/')
+  return [name, ...(nested === name ? [] : [nested])]
+    .flatMap((base) => [`src/${base}.ts`, `src/${base}.tsx`, `src/${base}/index.ts`])
     .map((file) => join(cwd, file))
     .find((file) => existsSync(file))
 }

@@ -6,6 +6,7 @@
     [
       "@affordances/protocol",
       "@affordances/core",
+      "@affordances/client",
       "@affordances/react",
       "@affordances/next",
       "@affordances/mcp",
@@ -15,6 +16,6 @@
   ],
   "access": "public",
   "baseBranch": "main",
-  "ignore": ["@affordances/ui"],
+  "ignore": ["@affordances/ui", "@affordances/example-store"],
   "changedFilePatterns": ["**", "!test/**", "!README.md", "!vitest.config.ts"]
 }
