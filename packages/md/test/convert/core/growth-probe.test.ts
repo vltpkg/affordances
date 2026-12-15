@@ -358,41 +358,88 @@ const timed = (each: () => unknown) => {
   each()
   return performance.now() - started
 }
-// how much faster than the page a read's cost grows: each size's best of three, the two taken in turn so a load that
-// comes and goes slows both alike, and measured again (up to three times) while it looks too fast, which a real
-// quadratic does every time and a busy moment doesn't
-const growthOf = (small: ReturnType<typeof page>, large: ReturnType<typeof page>) => {
-  const grew = large.html.length / small.html.length
-  let growth = Infinity
-  for (let tries = 0; tries < 3 && growth >= GROWTH; tries++) {
-    let one = Infinity
-    let four = Infinity
-    for (let run = 0; run < 3; run++) {
-      one = Math.min(
-        one,
-        timed(() => read(small)),
-      )
-      four = Math.min(
-        four,
-        timed(() => read(large)),
-      )
-    }
-    growth = Math.min(growth, four / one / grew)
+// GROWTH at 4x is a cost that grows as the page's size to this power, about 1.66; at a larger size the limit is the
+// same power, so a page 64 times the size may cost up to about 15.6 times as much per byte
+const POWER = Math.log(GROWTH) / Math.log(4)
+const limit = (grew: number) => grew ** POWER
+type Read = () => unknown
+// how much faster than the page a read's cost grows, from each size's best of `runs`, the two taken in turn so a load
+// that comes and goes slows both alike, after an untimed small read so it isn't read cold (which would hide growth).
+// it stops early only once the ratio is FAR times over the limit, which no busy moment does (a ratio under the limit
+// can still rise, as the small read's best falls)
+const FAR = 3
+const growthOf = (small: Read, large: Read, grew: number, runs: number) => {
+  small()
+  let one = Infinity
+  let big = Infinity
+  for (let run = 0; run < runs && !(big / one / grew > FAR * limit(grew)); run++) {
+    one = Math.min(one, timed(small))
+    big = Math.min(big, timed(large))
   }
-  return growth
+  return big / one / grew
+}
+const RUNS = 3
+// the probe: n against 4n, and only when that looks too fast, n against `confirm` times n (64 unless said). a busy
+// machine can slow one read by a third, which at 4x is the difference between passing and failing; at 64x a real
+// quadratic costs about 64 times as much per byte and a busy moment still about one, so the confirmation tells them
+// apart. what it returns: the size it decided at, what it measured there, and the limit there
+const probe = (reads: (factor: number) => Read, size: (factor: number) => number, confirm = 64) => {
+  const at = (factor: number) => {
+    const grew = size(factor) / size(1)
+    return {
+      factor,
+      growth: growthOf(reads(1), reads(factor), grew, factor === 4 ? RUNS : 3),
+      limit: limit(grew),
+    }
+  }
+  const four = at(4)
+  return four.growth < four.limit ? four : at(confirm)
+}
+const sized = (feature: Feature) => {
+  const pages = new Map<number, ReturnType<typeof page>>()
+  const of = (factor: number) => {
+    if (!pages.has(factor)) pages.set(factor, page(feature, factor * feature[1]))
+    return pages.get(factor)!
+  }
+  return {
+    read: (factor: number) => () => read(of(factor)),
+    size: (factor: number) => of(factor).html.length,
+  }
 }
 test.each(features.map((feature) => [feature[0], feature] as const))(
   '%s: read in time that grows with the page',
   (_, feature) => {
     const [, n, , paths = [undefined, 'hast']] = feature
-    const small = page(feature, n)
-    const large = page(feature, 4 * n)
+    // a feature already sized by the thousand confirms at 16x, so its largest page stays near the others' (at 16x a
+    // quadratic costs about 16 times as much per byte, against a limit of about 6.3)
+    const confirm = n > 250 ? 16 : 64
+    const { read: reads, size } = sized(feature)
     for (const path of paths) {
       forcePath(path)
-      const growth = growthOf(small, large)
-      // a failure says which path, and what it measured
-      expect([path ?? 'md-core', growth < GROWTH || growth]).toEqual([path ?? 'md-core', true])
+      const { factor, growth, limit: under } = probe(reads, size, confirm)
+      // a failure says which path, at which size, and what it measured
+      expect([path ?? 'md-core', factor, growth < under || growth]).toEqual([
+        path ?? 'md-core',
+        factor,
+        true,
+      ])
     }
   },
-  60_000,
+  120_000,
 )
+
+// the probe's own control: a quadratic must fail it, at 64x after 4x, however busy the machine. the quadratic is md's
+// own read done once for each 1x of the page, so it costs the size squared with no calibration, the same code warm in
+// the same way as the read it's measured against, on a page of the probe's own (a smaller one is mostly a read's
+// fixed cost, which hides growth)
+test('a planted quadratic fails the probe', () => {
+  const { read: reads, size } = sized(features.find(([name]) => name === 'list items')!)
+  const quadratic = (factor: number) => {
+    const md = reads(factor)
+    return () => {
+      for (let each = 0; each < factor; each++) md()
+    }
+  }
+  const { factor, growth, limit: over } = probe(quadratic, size)
+  expect([factor, growth > over || growth]).toEqual([64, true])
+}, 120_000)
