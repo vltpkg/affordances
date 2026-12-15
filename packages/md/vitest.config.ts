@@ -1,8 +1,9 @@
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
-// the routes the app's alias would give the handler, the modules md()'s plugins would give tanstack start's, astro's and
-// sveltekit's, astro's in-process pipeline, and kit's $app modules: modules the tests fill in, without building dist first
+// the routes the app's alias would give the handler, the modules md's plugins and modules would give tanstack start's,
+// astro's, sveltekit's and nuxt's servers, astro's in-process pipeline, and kit's $app modules: modules the tests fill
+// in, without building dist first
 const alias = {
   '@affordances/md/routes': fileURLToPath(new URL('test/markdown-routes.ts', import.meta.url)),
   'virtual:affordances-md/tanstack-start': fileURLToPath(
@@ -13,6 +14,8 @@ const alias = {
   'virtual:affordances-md/sveltekit': fileURLToPath(
     new URL('test/sveltekit-modules.ts', import.meta.url),
   ),
+  '#affordances-md/nuxt': fileURLToPath(new URL('test/nuxt-build.ts', import.meta.url)),
+  'nitropack/runtime': fileURLToPath(new URL('test/nuxt-build.ts', import.meta.url)),
   '$app/manifest': fileURLToPath(new URL('test/sveltekit-modules.ts', import.meta.url)),
   '$app/env': fileURLToPath(new URL('test/sveltekit-modules.ts', import.meta.url)),
 }

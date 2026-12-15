@@ -1,0 +1,176 @@
+---
+title: Getting started
+description: Add md and the page graph to an existing Nuxt app, from Markdown twins and prerendered pages to a page's state, actions and controls.
+---
+
+You need a Nuxt 4 app on Nitro 2, on Node (the default `node-server` preset) or Cloudflare Workers (`cloudflare_module`). The steps below add md, which serves every page as Markdown, then [the page graph](#the-page-graph).
+
+## 1. Install
+
+<Install pkgs="@affordances/md" />
+
+## 2. Add the module
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+  modules: ['@affordances/md/nuxt'],
+})
+```
+
+The module adds a server middleware and a Nitro plugin, so there's nothing else to wire. Its options are on [md on Nuxt](/docs/plugins/md/nuxt#options).
+
+## 3. Add llms.txt and llms-full.txt
+
+```ts title="server/routes/llms.txt.ts"
+import { createLlmsTxtHandler } from '@affordances/md/nuxt/server'
+
+export default createLlmsTxtHandler({ summary: 'Studio goods in small runs.' })
+```
+
+```ts title="server/routes/llms-full.txt.ts"
+import { createLlmsFullHandler } from '@affordances/md/nuxt/server'
+
+export default createLlmsFullHandler()
+```
+
+## 4. Gate pages in server middleware
+
+md renders a twin in process, with Nitro's `localFetch`, so your whole server runs for it, with the caller's cookie and authorization. A gate in `server/middleware` runs first, for the page and its twin alike:
+
+```ts title="server/middleware/members.ts"
+export default defineEventHandler((event) => {
+  if (event.path.split('?')[0] === '/members' && getCookie(event, 'member') !== '1')
+    return sendRedirect(event, '/cart', 303)
+})
+```
+
+Without the cookie, `/members.md` is a redirect too, never the page's text.
+
+## 5. Mark up a page
+
+md finds a page's content on its own. [Markers](/docs/plugins/md/markers#vue) make it exact. On Nuxt, they're Vue components from `@affordances/md/vue`:
+
+```vue title="app/pages/products/[slug].vue"
+<script setup lang="ts">
+import { AgentText } from '@affordances/md/vue'
+</script>
+
+<template>
+  <AgentText :md="product.variants.map((v) => v.sku).join(', ')">
+    <span v-for="v in product.variants" :key="v.sku">{{ v.sku }}</span>
+  </AgentText>
+</template>
+```
+
+The Markdown says `TEE-S, TEE-M`, while people still see the swatches. Use the components rather than writing `<affordances-md>` in a template: without `isCustomElement`, Vue's production server render drops that element and its children.
+
+## 6. Check it
+
+Build and start the app, then ask for a page's twin:
+
+```bash
+curl localhost:3000/cart.md
+curl -H 'Accept: text/markdown' localhost:3000/cart
+```
+
+## Prerendered pages
+
+A page with a route rule like `'/pages/about': { prerender: true }` is a file Nitro serves before any middleware, so its twin is a file too, written at build:
+
+- **Its twin** is prerendered with the page, beside its HTML.
+- **Its `Link` header** comes from the page's own route rule, so it's there for a rule naming the page. A rule for a pattern (`/blog/**`) can't name each twin, and those pages have only the `<link>` in their head.
+- **No `Accept: text/markdown`:** the file is served before any code runs. Agents use the `.md` URL.
+- **The build's view of the page:** the page and its twin are rendered once, with no visitor. Anything in them that depends on who's asking is baked as the build saw it, such as a header's cart count. Render a page on demand if that matters.
+
+## The page graph
+
+The graph gives each page's state and actions to agents at the page's own URL, and registers them as WebMCP tools in the browser. A person's own controls call the same actions, in UI mode.
+
+### Add the module
+
+<Install pkgs="@affordances/nuxt @affordances/vue zod" />
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+  modules: ['@affordances/md/nuxt', ['@affordances/nuxt', { name: 'Acme Store' }]],
+})
+```
+
+The module answers each page's graph and its action calls at the page's own URL, and `/.well-known/affordances.json`. Your server code imports `createAffordances`, `redirect`, `AffordancesError` and `context` from `@affordances/nuxt/runtime`.
+
+### Describe a page
+
+Beside a page, `cart.state.server.ts` says what an agent sees and `cart.actions.server.ts` what it can do: `app/pages/cart.state.server.ts` beside `app/pages/cart.vue`. The module keeps them out of the router and out of the browser bundle. A page with a graph renders on demand: a prerendered page is a file, which can't answer an agent, so one with graph files fails `nuxt build`, naming the fix.
+
+In `run` or a state loader, `context().event` is the current request's h3 event, for its cookies. It works through AsyncLocalStorage, so on Cloudflare Workers the build needs Node.js compatibility: `nitro.cloudflare.nodeCompat`, wrangler's `nodejs_compat` flag, or a compatibility date from 2026-08-04 (in wrangler's config or nuxt.config's `compatibilityDate`). Nitro reads them at build; without one, `context()` says so.
+
+### Render the page from its state
+
+A page reads its own state with `usePageState()`, which the module auto-imports. On the server it asks the page's own URL for its graph, in process, with the visitor's cookie, so the page, its Markdown twin and an agent all read the same state:
+
+```vue title="app/pages/cart.vue"
+<script setup lang="ts">
+const state = await usePageState()
+</script>
+
+<template>
+  <p v-if="!state?.cart.count">Your cart is empty.</p>
+</template>
+```
+
+### Add the provider
+
+`@affordances/vue`'s provider loads each page's graph in the browser and registers its actions as WebMCP tools. After a call, `refreshPageState()` rerenders the page from its fresh state:
+
+```vue title="app/app.vue"
+<script setup lang="ts">
+import { AffordancesProvider } from '@affordances/vue'
+
+const route = useRoute()
+</script>
+
+<template>
+  <AffordancesProvider
+    :path="route.fullPath.split('#')[0]"
+    @delta="
+      async (delta) => {
+        await refreshPageState()
+        if (delta.redirect) await navigateTo(delta.redirect)
+      }
+    "
+  >
+    <NuxtPage />
+  </AffordancesProvider>
+</template>
+```
+
+A person's control calls an action with `useAffordances().call(name, input, { via: 'ui' })`, and marks itself with `v-bind="affordance(name, input)"`, for agents that read the DOM. Nuxt has no form actions, so these calls need JavaScript: with it off, a page still renders, but its controls don't work.
+
+### UI mode
+
+A person's call runs under a server action's rules, with no confirm, only for an action declared `ui: true`, and only from the site's own pages. Any other action, or a call from elsewhere, gets agent rules. The site's own origin comes from the module's `origin` option, then `AFFORDANCES_ORIGIN`, then `runtimeConfig.public.siteUrl` (`NUXT_PUBLIC_SITE_URL`, md/nuxt's key too), then the request's URL. A configured origin is compared with a call's `Origin` header only, so a page reached under another host name gets agent rules. Without one, the request's URL comes from the Host header, so set an origin in production. A preview deploy's URL changes with each deploy: `origin: false` ignores the environment and the site URL there. md's links follow their own order: md's `site` option wins over `AFFORDANCES_ORIGIN`, so set one origin for both if links and the graph should agree.
+
+Nuxt has no CSRF check of its own. A cross-site page's call never gets UI mode, and a cookie-authenticated agent call needs your site's own `Origin`, or none, or one in `allowedOrigins`.
+
+### Check it
+
+Build and start the app, then ask for a page as an agent would:
+
+```bash
+curl -H 'Accept: application/vnd.affordances+json' localhost:3000/cart
+```
+
+The response is the page's [graph](/docs/concepts/state). A call goes to the same URL:
+
+```bash
+curl localhost:3000/products/heavyweight-tee \
+  -H 'Content-Type: application/vnd.affordances+json' \
+  -d '{ "action": "addToCart", "input": { "sku": "TEE-BLK-M" } }'
+```
+
+## Next
+
+- [md on Nuxt](/docs/plugins/md/nuxt): on-demand pages, the llms files, and the options.
+- [Markers](/docs/plugins/md/markers#vue): all five, and the Vue components.
+- [Conversion](/docs/plugins/md/conversion): what md keeps and drops from a page.
+- [Expose](/docs/concepts/expose): choose who may call each action, and which need a person's approval.

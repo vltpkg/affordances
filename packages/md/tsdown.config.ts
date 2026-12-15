@@ -7,6 +7,7 @@ export default defineConfig({
     index: 'src/index.ts',
     react: 'src/react/index.ts',
     'react-client': 'src/react/client.ts',
+    vue: 'src/vue/index.ts',
     client: 'src/client.ts',
     next: 'src/next/index.ts',
     'next-llms': 'src/next/llms.ts',
@@ -23,6 +24,10 @@ export default defineConfig({
     'astro-endpoint': 'src/astro-integration/endpoint.ts',
     sveltekit: 'src/sveltekit/index.ts',
     'sveltekit-vite': 'src/sveltekit/vite.ts',
+    nuxt: 'src/nuxt/index.ts',
+    'nuxt-server': 'src/nuxt/server.ts',
+    'nuxt-middleware': 'src/nuxt/middleware.ts',
+    'nuxt-plugin': 'src/nuxt/plugin.ts',
   },
   // the handler's routes import stays a package import, so the app's alias can replace it; tanstack-start's build
   // module is the app's, from md()'s vite plugin
@@ -32,6 +37,8 @@ export default defineConfig({
     'virtual:affordances-md/astro',
     'astro/fetch',
     'virtual:affordances-md/sveltekit',
+    '#affordances-md/nuxt',
+    'nitropack/runtime',
     '$app/manifest',
     '$app/env',
   ],

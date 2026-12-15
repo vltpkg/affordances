@@ -1,0 +1,93 @@
+---
+title: Nuxt
+description: Add md to a Nuxt app with one module.
+---
+
+md works on Nuxt 4 (tested with 4.7, on Nitro 2), on Node (the default `node-server` preset) and on Cloudflare Workers (`cloudflare_module`). Each page gets its Markdown twin, `/cart.md`, with the same [conversion](/docs/plugins/md/conversion) as on Next.js.
+
+## Setup
+
+Add md's module to your Nuxt config:
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+  modules: ['@affordances/md/nuxt'],
+})
+```
+
+With options, list it with them:
+
+```ts title="nuxt.config.ts"
+export default defineNuxtConfig({
+  modules: [['@affordances/md/nuxt', { exclude: ['/admin/:path*'] }]],
+})
+```
+
+The module reads your pages from Nuxt, and your server routes from Nitro. It adds a server middleware and a Nitro plugin, so there's nothing else to wire.
+
+## Markers
+
+md's [markers](/docs/plugins/md/markers#vue), which shape what a page's twin says, are Vue components from `@affordances/md/vue`.
+
+## Pages rendered on demand
+
+- **Twins at the page's own URL:** md's middleware answers `/cart.md`, or `/cart` requested with `Accept: text/markdown`.
+- **Its HTML** gets `Link: </cart.md>; rel="alternate"; type="text/markdown"` and `Vary: Accept`, plus a `<link rel="alternate" type="text/markdown">` in its head.
+- **Rendering:** md renders the page with Nitro's `localFetch`, in process. That runs your whole server: route rules, your `server/middleware`, and Nuxt's renderer with your route middleware. It runs with the caller's cookie and authorization, so a page gated there is gated for its Markdown too. There's no self-fetch over the network and no token.
+- **Order:** md's middleware runs after yours, so a gate in `server/middleware` runs first, for the page and its twin alike.
+- **Nuxt's own requests** (`/_nuxt/…`, `/__nuxt_error`, payloads) are never md's.
+
+## Prerendered pages
+
+A prerendered page (`routeRules: { '/about': { prerender: true } }`) is a file Nitro serves before any middleware, so its twin is a file too:
+
+- **The twin is prerendered with the page.** md adds `/about.md` to Nitro's prerender list, renders it in process during the build, and Nitro writes it beside the page's HTML.
+- **Its `Link` header comes from a route rule.** md adds the header to the page's own rule, and Nitro sends it with the file (on Cloudflare, it's written into `_headers`). A rule for a pattern (`/blog/**`) can't name each page's twin, so pages prerendered that way have only the `<link>` in their head.
+- **No `Accept` negotiation:** a prerendered URL can't answer `Accept: text/markdown`, since the file is served before any code runs. Use its `.md` URL.
+
+## llms.txt and llms-full.txt
+
+Each is a server route that calls md's handler:
+
+```ts title="server/routes/llms.txt.ts"
+import { createLlmsTxtHandler } from '@affordances/md/nuxt/server'
+
+export default createLlmsTxtHandler({ summary: 'Studio goods in small runs.' })
+```
+
+```ts title="server/routes/llms-full.txt.ts"
+import { createLlmsFullHandler } from '@affordances/md/nuxt/server'
+
+export default createLlmsFullHandler()
+```
+
+They take the options in [llms.txt](/docs/plugins/md/llms). Every page renders in process with its text, prerendered ones too, and none with the caller's cookies, so llms-full.txt is your public site.
+
+## The origin links name
+
+A twin's `url` and canonical `Link`, and every link in llms.txt and llms-full.txt, name one origin. md never takes it from a request's `Host` header: on the Node server, Nitro builds the request's URL from that header, and anyone can send one.
+
+1. md's `site` option.
+2. `AFFORDANCES_ORIGIN`, read as the server runs.
+3. `runtimeConfig.public.siteUrl` (`NUXT_PUBLIC_SITE_URL`), the community site-config convention, not a Nuxt core setting. `@affordances/nuxt` reads the same key for its own origin, so links and the graph agree.
+4. The request's URL, where something besides its `Host` made it: under `nuxt dev`, which refuses a `Host` that isn't the server's own, and on Cloudflare Workers.
+5. Otherwise none: links are relative to the site (`/cart.md`), and the server says once to set an origin.
+
+The pages themselves still render in process.
+
+**On Cloudflare Workers,** the platform builds the request's URL from the hostname it came in on, and Cloudflare only routes your own hostnames to your worker, so md trusts it. Links name the hostname the request came in on. With a custom domain and `workers.dev` both on, a `workers.dev` request links to `workers.dev`. Set a site, or turn `workers.dev` off, if you want one name.
+
+## Options
+
+The module takes the options `md()` takes on Next.js:
+
+- `link`, `true` by default: the `Link` header, and the `<link>` in each page's head.
+- `exclude`: URLs md leaves alone, as on [Next.js](/docs/plugins/md/setup#pages-md-leaves-alone). An excluded page has no twin (`.md` and `Accept: text/markdown` get what they'd get without md), no `Link`, no `<link>`, and no entry in either llms file.
+- `literalMd` and `aliases`: as on [Next.js](/docs/plugins/md/setup#pages-whose-url-ends-in-md).
+
+A source md can't read throws when Nuxt loads the config. The middleware uses the handler's defaults for `timeout` and `maxBytes`.
+
+## Not yet on Nuxt
+
+- **`markdown.ts`:** a route's own [`markdown.ts`](/docs/plugins/md/markdown-file) is Next.js only for now.
+- **Nitro 3:** Nuxt's opt-in Nitro 3 server isn't supported yet.

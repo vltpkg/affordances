@@ -116,7 +116,7 @@ export const removeItem = defineAction({
 })
 ```
 
-In `run` or a state loader, `context()` from `@affordances/astro` is the current request's `APIContext`, for its cookies: `ensureSession(context().cookies)`. It works through AsyncLocalStorage, so Cloudflare Workers need the `nodejs_compat` flag.
+In `run` or a state loader, `context()` from `@affordances/astro` is the current request's `APIContext`, for its cookies: `ensureSession(context().cookies)`. It works through AsyncLocalStorage, so Cloudflare Workers need Node.js compatibility: the `nodejs_compat` flag, or a compatibility date from 2026-08-04, where it's on by default (`@astrojs/cloudflare` writes a current date).
 
 ### Wire the controls
 

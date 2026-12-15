@@ -1,11 +1,11 @@
 ---
 title: Markdown for every page
-description: "@affordances/md serves every page of your app as Markdown, at /page.md and to Accept: text/markdown, from the page's own render. Next.js is the first framework it supports."
+description: "@affordances/md serves every page of your app as Markdown, at /page.md and to Accept: text/markdown, from the page's own render, on Next.js, TanStack Start, Astro, SvelteKit and Nuxt."
 ---
 
 Agents that don't speak the Affordances protocol still read pages, and most of a page's HTML is chrome they have to wade through. `@affordances/md` gives every page a Markdown twin: its content, without navigation, scripts, or controls.
 
-There's no second source of truth. When an agent asks for Markdown, a route handler requests the page's HTML from your own app, the way a browser would, and converts it. Whatever the page renders, including data fetched on the server and content streamed into `<Suspense>` boundaries, is what the Markdown says.
+There's no second source of truth. When an agent asks for Markdown, md renders the page in your own app, as a browser's request would, and converts its HTML. Whatever the page renders, including data fetched on the server and streamed content, is what the Markdown says.
 
 ```bash
 curl https://store.example.com/products/tee.md
@@ -14,9 +14,13 @@ curl -H 'Accept: text/markdown' https://store.example.com/products/tee
 
 This site runs on it: add `.md` to any page's URL.
 
-The converter, [`htmlToMarkdown`](/docs/plugins/md/converter), works on any HTML. Serving each page's twin takes an adapter for your framework, and Next.js is the first, so the setup below is for a Next.js app.
+The converter, [`htmlToMarkdown`](/docs/plugins/md/converter), works on any HTML. Serving each page's twin takes your framework's adapter:
 
-- [Setup](/docs/plugins/md/setup): the config plugin and the route handler.
+- [Next.js](/docs/plugins/md/setup): the config plugin and the route handler.
+- [TanStack Start](/docs/plugins/md/tanstack-start), [Astro](/docs/plugins/md/astro), [SvelteKit](/docs/plugins/md/sveltekit) and [Nuxt](/docs/plugins/md/nuxt): each one's plugin, module or handle.
+
+Then, on any of them:
+
 - [Markers](/docs/plugins/md/markers): say exactly what to keep and what to leave out.
 - [What gets converted](/docs/plugins/md/conversion): content, streamed boundaries, forms, code, and links.
 - [Caching and privacy](/docs/plugins/md/caching): what's private and what's cached.

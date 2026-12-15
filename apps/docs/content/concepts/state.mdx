@@ -3,7 +3,7 @@ title: State
 description: A route's state.ts says what the page shows, as entities. It's loaded for the graph and again after every action.
 ---
 
-`state.ts` sits next to a page and default-exports `defineState(loader)`. The loader returns the page's entities: plain, JSON-serializable data, keyed by name.
+`state.ts` sits next to a page and default-exports `defineState(loader)`. That's its Next.js name; each framework's [guide](/docs/guides) gives its own, such as `state.server.ts` on SvelteKit. The loader returns the page's entities: plain, JSON-serializable data, keyed by name.
 
 ```ts title="app/products/[slug]/state.ts"
 import { defineState } from '@/lib/affordances'
