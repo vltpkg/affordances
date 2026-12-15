@@ -1,4 +1,5 @@
 import { watch } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import type { NextConfig } from 'next'
 import { MEDIA_TYPE, WELL_KNOWN_PATH } from '@affordances/protocol'
@@ -69,9 +70,48 @@ export type AffordancesConfig = {
 
 // the slice of NextConfig withAffordances touches; generic so it accepts whichever copy of next the app has
 // webpack is typed loosely: its context drags in all of NextConfig, which two copies of next don't agree on
-export type Config = Pick<NextConfig, 'rewrites' | 'headers' | 'turbopack' | 'env'> & {
+export type Config = Pick<
+  NextConfig,
+  'rewrites' | 'headers' | 'turbopack' | 'env' | 'cacheComponents'
+> & {
   // oxlint-disable-next-line no-explicit-any
   webpack?: ((config: any, context: any) => any) | null
+}
+
+// next 16.0 to 16.4 with cacheComponents copies the whole Link header into a page's cache entry when its render sends
+// one of its own (a font or stylesheet preload), next.config's values included, so each regeneration adds another
+// copy of the graph's, until the header is too large to serve. 16.5.0 records only the render's own. its version as
+// installed for the project, read from next/package.json; undefined when it can't be read
+const nextVersion = (root: string): string | undefined => {
+  try {
+    const pkg = createRequire(path.join(root, 'package.json'))('next/package.json') as {
+      version?: unknown
+    }
+    return typeof pkg.version === 'string' ? pkg.version : undefined
+  } catch {
+    return undefined
+  }
+}
+// >=16.0.0 <16.5.0, as semver orders it: 16.5.0's prereleases come before 16.5.0
+export const regrowsLink = (version: string | undefined) => {
+  const [, major, minor, patch, pre] = /^(\d+)\.(\d+)\.(\d+)(-.+)?/.exec(version ?? '') ?? []
+  if (Number(major) !== 16 || major === undefined) return false
+  return Number(minor) < 5 || (Number(minor) === 5 && Number(patch) === 0 && pre !== undefined)
+}
+// said once per process, whichever of withAffordances and md() meets it first (md's says the same), and only when
+// all of it holds: the app sets a Link, uses cacheComponents, and runs an affected next. it can't see whether a page
+// sends a preload of next's own (that's decided as it renders), which the growth also takes, so it errs toward saying
+// it: most pages do
+const REGROWTH = Symbol.for('affordances.link-regrowth')
+export const linkRegrowth = (root: string, cacheComponents: boolean, setsLink: boolean) => {
+  const said = globalThis as { [REGROWTH]?: true }
+  if (!cacheComponents || !setsLink || said[REGROWTH]) return
+  const version = nextVersion(root)
+  if (!regrowsLink(version)) return
+  said[REGROWTH] = true
+  console.warn(
+    `[affordances] Next.js ${version} with cacheComponents adds another copy of each Link header value to a page every time it regenerates, until the header is too large to serve. Upgrade to Next.js 16.5.0 or later, which fixes it. Until then, md({ link: false }) turns off md()'s Link header; withAffordances' has no switch.`,
+  )
 }
 
 export const withAffordances = <C extends Config>(
@@ -80,6 +120,8 @@ export const withAffordances = <C extends Config>(
 ): C => {
   const root = options.root ?? process.cwd()
   const entries = generate(root, options)
+  // a Link on each route with a graph
+  linkRegrowth(root, nextConfig.cacheComponents === true, entries.length > 0)
 
   // dev: regenerate when an actions or state file changes; turbopack picks up the new manifest
   if (process.env.NODE_ENV === 'development') {
