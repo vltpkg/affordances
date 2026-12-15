@@ -1,0 +1,13 @@
+---
+// a members-only page, linked from nowhere: src/middleware.ts redirects it to /cart without the cookie member=1, a
+// stand-in for a sign-in. on demand, so md renders its twin through that middleware, and the e2e suite checks the
+// twin is gated as the page is
+export const prerender = false
+
+import Base from '@/layouts/Base.astro'
+---
+
+<Base title="Members">
+  <h1 class="text-2xl font-semibold tracking-tight">Members</h1>
+  <p class="mt-2 text-muted-foreground">Early access to the next small run.</p>
+</Base>

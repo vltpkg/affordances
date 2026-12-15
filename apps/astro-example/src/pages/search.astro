@@ -1,0 +1,28 @@
+---
+import { ProductList } from '@/components/product-list'
+import { SearchForm } from '@/components/search-form'
+import Base from '@/layouts/Base.astro'
+import { card } from '@/lib/listing'
+import { loadSearch } from '@/lib/search'
+
+// on demand, for its graph (_search.state.ts): the results render on the server from ?q=, as apps/example's do, so
+// search works with JavaScript off
+export const prerender = false
+
+const query = Astro.url.searchParams.get('q')?.trim() ?? ''
+const results = query ? loadSearch(query).search.results.map(card) : []
+const count = results.length
+---
+
+<Base title="Search">
+  <h1 class="text-2xl font-semibold tracking-tight">Search</h1>
+  <SearchForm defaultValue={query} className="mt-6 sm:w-80" />
+  {
+    query && (
+      <p class="mt-8 text-sm text-muted-foreground" aria-live="polite">
+        {count ? `${count} ${count === 1 ? 'result' : 'results'}` : 'No results'} for “{query}”
+      </p>
+    )
+  }
+  {count > 0 && <ProductList products={results} className="mt-4" />}
+</Base>

@@ -1,0 +1,129 @@
+---
+title: Astro
+description: Add md to an Astro app with one integration, for prerendered and on-demand pages alike.
+---
+
+md works on Astro 7 (tested with 7.5), on Node (`@astrojs/node`) and on Cloudflare Workers. Every page gets its Markdown twin, `/cart.md`, with the same [conversion](/docs/plugins/md/conversion) as on Next.js. How it gets there depends on whether the page is prerendered, Astro's default, or rendered on demand.
+
+## Setup
+
+Add `md()` to your integrations:
+
+```js title="astro.config.mjs"
+import { md } from '@affordances/md/astro'
+import { defineConfig } from 'astro/config'
+
+export default defineConfig({
+  site: 'https://shop.example',
+  integrations: [md()],
+})
+```
+
+That's the whole setup. `site` gives `llms.txt` its links.
+
+## Markers
+
+md's [markers](/docs/plugins/md/markers#astro), which shape what a page's twin says, are Astro components from `@affordances/md/astro/components`.
+
+## Prerendered pages
+
+A prerendered page is a file that the host serves without running your app, so md does its work at build:
+
+- **The twin:** each page's twin is written beside its HTML: `about.md` for `/about`, and `index.md` for `/`.
+- **The link:** each page's `<head>` gets `<link rel="alternate" type="text/markdown" href="/about.md">`, so an agent reading the page finds its twin. It's added once; a rebuild writes the HTML afresh.
+- **The `Link` header:** where an adapter serves the headers Astro gives each prerendered page, md adds a `Link` header too. `@astrojs/node` 11.2 serves only `Content-Security-Policy` from them, so on Node the `<link>` tag is what agents find.
+- **`Accept: text/markdown`:** a prerendered URL can't answer it, because the host serves the HTML file before any code runs. Use the `.md` URL, or make the page render on demand.
+- **No request:** the twin is converted from the page's built HTML. A twin that should depend on who's asking, such as a cart or an account, needs the page on demand.
+
+## On-demand pages
+
+For a page with `export const prerender = false`, md's middleware runs on each request:
+
+- **Twins at the page's own URL:** `/cart.md`, or `/cart` requested with `Accept: text/markdown`.
+- **Its HTML** gets `Link: </cart.md>; rel="alternate"; type="text/markdown"` and `Vary: Accept`.
+- **In process:** md renders the page in Astro's own pipeline, in process, so your `src/middleware.ts` runs for the twin as it does for the page, with the caller's cookie and authorization. A page gated there is gated for its Markdown too. There's no self-fetch and no token.
+- **Astro's own requests:** `/_actions`, `/_server-islands`, `/_image` and `/_astro` are never md's.
+
+md's middleware runs before yours (`order: 'pre'`). It also adds a route at `/[...path].md`, rendered on demand, so a twin URL that no page or file answers still reaches it.
+
+## llms.txt and llms-full.txt
+
+Choose by which kind of page your site has more of.
+
+**Mostly prerendered (Astro's default):** md writes both files at build, from the twins, with the options in [llms.txt](/docs/plugins/md/llms):
+
+```js title="astro.config.mjs"
+md({
+  llms: {
+    txt: { summary: 'Studio goods in small runs.' },
+    full: { pages: (_, routes) => [...routes, '/products/tee'] },
+  },
+})
+```
+
+- **On-demand pages** have no HTML at build. `llms.txt` lists them by their link, without a description, and `llms-full.txt` leaves out their text.
+- **Without `site`,** md writes neither file and says why.
+- **`llms: false`** writes neither.
+
+**Mostly on demand:** serve both files on demand, as routes of your own:
+
+```ts title="src/pages/llms.txt.ts"
+import { createLlmsTxtHandler } from '@affordances/md/astro/llms'
+
+export const prerender = false
+export const GET = createLlmsTxtHandler({ summary: 'Studio goods in small runs.' })
+```
+
+```ts title="src/pages/llms-full.txt.ts"
+import { createLlmsFullHandler } from '@affordances/md/astro/llms'
+
+export const prerender = false
+export const GET = createLlmsFullHandler()
+```
+
+- **What you get:** each page renders in process, through Astro's pipeline, as its twin does. Every on-demand page comes with its text, and the links name the origin the file was asked for. A prerendered page is linked without its text.
+- **md writes neither file at build** once your app serves it.
+- **Why they're your routes and not md's:** the options take functions (`sections`, `pages`), which a route of yours can hold. md's integration can't pass them from `astro.config` into the server.
+
+## The origin links name
+
+- **What Astro trusts:** Astro builds a request's URL from its `Host` header only when the host matches `security.allowedDomains`. Otherwise the URL is `http://localhost:<port>`, which names no site.
+- **Why it doesn't trust Host:** a page on another name that resolves to your server can send any Host it likes.
+
+md and `@affordances/astro` each pick an origin from what's trusted, in their own order:
+
+|     | md's links (twins, `llms.txt`, `llms-full.txt`) | The graph's UI-mode admission                                                                     |
+| --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 1   | the request's URL, when Astro trusted its Host  | the configured origin: `affordances({ origin })`, then `AFFORDANCES_ORIGIN`, then `site`'s origin |
+| 2   | `AFFORDANCES_ORIGIN`                            | the request's URL, when Astro trusted its Host                                                    |
+| 3   | `site`'s origin                                 | the request's `Host` header                                                                       |
+| 4   | no origin: links relative to the site           |                                                                                                   |
+
+**Why the orders differ:**
+
+- **md:** links should name the origin the reader actually asked, so a trusted request URL comes first.
+- **The graph's UI mode:** this is a check that a page's call came from your own site, so the origin you configured comes first. It refuses a page on another name that resolves to your server.
+- **The Host header:** UI mode falls back to it only to admit a call. md never builds a link from it, because a link from an untrusted Host could be poisoned into a cached `llms.txt`.
+
+**On Cloudflare Workers,** the platform builds the request's URL from the hostname it came in on, and Cloudflare only routes your own hostnames to your worker, so Astro and md trust it. Links name the hostname the request came in on. With a custom domain and `workers.dev` both on, a `workers.dev` request links to `workers.dev`. Set `AFFORDANCES_ORIGIN`, or turn `workers.dev` off, if you want one name.
+
+**Set `site` or `AFFORDANCES_ORIGIN` on a deployed site.** With neither, and no `allowedDomains`, md's links are relative.
+
+## Options
+
+`md()` takes the options it takes on Next.js:
+
+- `link`, `true` by default: the `Link` header on on-demand pages, and the `<link>` tag on prerendered ones.
+- `exclude`: URLs md leaves alone, as on [Next.js](/docs/plugins/md/setup#pages-md-leaves-alone). An excluded prerendered page gets no twin file and no `<link>`. An excluded on-demand page answers `.md` and `Accept: text/markdown` as it would without md. Neither is listed in the llms files.
+- `literalMd` and `aliases`: as on [Next.js](/docs/plugins/md/setup#pages-whose-url-ends-in-md).
+- `llms`: above.
+
+A source md can't read throws when Astro loads the config.
+
+## Under astro dev
+
+Every page renders on request, so prerendered pages get the `Link` header instead of the `<link>` tag, and their `.md` twins render from the dev server. Astro hides a prerendered route's request headers in dev, so `Accept: text/markdown` there gets the HTML. Use `.md`.
+
+## Not yet on Astro
+
+- **`markdown.ts`:** a route's own [`markdown.ts`](/docs/plugins/md/markdown-file) is Next.js only for now.

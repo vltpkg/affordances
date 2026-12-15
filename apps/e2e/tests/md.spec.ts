@@ -15,7 +15,8 @@ test.describe('md', () => {
   test('a product page reads as markdown, with its markers applied', async ({ request }) => {
     const res = await request.get('/products/heavyweight-tee.md')
     expect(res.status()).toBe(200)
-    expect(res.headers()['content-type']).toBe(markdown)
+    // a prerendered twin is a file, served with whatever charset the host gives it
+    expect(res.headers()['content-type']).toMatch(/^text\/markdown/)
     const text = await res.text()
     expect(text).toContain(`# ${tee.name}`)
     // the SKU row is an AgentText marker: the skus, comma-separated, in place of the swatches
@@ -49,6 +50,14 @@ test.describe('md', () => {
       const res = await request.get(twin(path))
       expect(res.status()).toBe(200)
       expect(res.headers()['content-type']).toContain('text/markdown')
+      // a twin written at build can't know the serving origin: its links are relative, or on an origin the app
+      // configured itself, never the build's localhost or sveltekit's prerender placeholder
+      const builtAt = /^https?:\/\/(localhost|127\.0\.0\.1|sveltekit-prerender)(:\d+)?$/
+      const origins = [...(await res.text()).matchAll(/https?:\/\/[^\s)\]>"'<]+/g)].map(
+        (m) => new URL(m[0]).origin,
+      )
+      const unconfigured = origins.filter((o) => builtAt.test(o) && o !== app().configuredOrigin)
+      expect(unconfigured, `${twin(path)} names a build-time origin`).toEqual([])
       const html = await (await request.get(path)).text()
       expect(html).toContain(`href="${twin(path)}"`)
       expect(html).toMatch(/<link[^>]+rel="alternate"[^>]+type="text\/markdown"/)

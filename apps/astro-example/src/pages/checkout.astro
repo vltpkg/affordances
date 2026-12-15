@@ -1,0 +1,36 @@
+---
+// per-session, so rendered on demand: its markdown twin renders with the caller's cookie
+export const prerender = false
+
+import { Checkout } from '@/islands/checkout'
+import Base from '@/layouts/Base.astro'
+import { loadCheckout } from '@/lib/cart'
+import { getSessionId } from '@/lib/session'
+
+const checkout = loadCheckout(getSessionId(Astro.cookies))
+
+const reassurance = [
+  ['Delivery', 'Free standard shipping. Dispatched within 2 business days, arriving in 3–5.'],
+  ['Returns', 'Free within 30 days of delivery for unused items.'],
+  ['Payment', 'Encrypted and processed securely. We never store card details.'],
+  ['Questions', 'hello@affordsupply.example, answered within a day.'],
+]
+---
+
+<Base title="Checkout">
+  <h1 class="text-2xl font-semibold tracking-tight">Checkout</h1>
+  <Checkout client:load initial={checkout}>
+    <aside aria-label="Delivery and returns" class="self-start text-sm">
+      <dl class="space-y-4">
+        {
+          reassurance.map(([term, detail]) => (
+            <div>
+              <dt class="font-medium">{term}</dt>
+              <dd class="mt-0.5 text-pretty text-muted-foreground">{detail}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </aside>
+  </Checkout>
+</Base>

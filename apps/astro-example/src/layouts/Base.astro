@@ -1,0 +1,64 @@
+---
+import { cartCount } from '@affordances/example-store/store'
+import SiteFooter from '@/components/SiteFooter.astro'
+import SiteHeader from '@/components/SiteHeader.astro'
+import { AgentView } from '@/islands/agent-view'
+import { ConfirmDialog } from '@/islands/confirm-dialog'
+import { loadCategories } from '@/lib/content'
+import { getSessionId } from '@/lib/session'
+import '@/styles/app.css'
+
+interface Props {
+  title?: string
+  description?: string
+}
+
+const { title, description = 'Studio goods in small runs. A demo store that agents can operate.' } =
+  Astro.props
+// the categories are storefront copy
+const categories = loadCategories()
+// the header's count, from the person's cookie. a prerendered page has no visitor, so its header has none
+const count = Astro.isPrerendered ? null : cartCount(getSessionId(Astro.cookies))
+---
+
+<html lang="en" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title ? `${title} · Acme Store` : 'Acme Store'}</title>
+    <meta name="description" content={description} />
+    {/* the Agent view switch, before paint, so the page doesn't flash (src/islands/agent-view.tsx) */}
+    <script is:inline>
+      try {
+        if (sessionStorage.getItem('affordances-agent-view') === '1')
+          document.documentElement.setAttribute('data-agent-view', '')
+      } catch {}
+    </script>
+    {/* apps/example's ThemeProvider (next-themes) sets data-theme from the system before paint; this does the same */}
+    <script is:inline>
+      const scheme = matchMedia('(prefers-color-scheme: dark)')
+      const apply = () =>
+        document.documentElement.setAttribute('data-theme', scheme.matches ? 'dark' : 'light')
+      apply()
+      scheme.addEventListener('change', apply)
+    </script>
+  </head>
+  <body class="text-body flex min-h-full flex-col">
+    <SiteHeader categories={categories} count={count} />
+    <main class="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-20 sm:px-6 sm:pt-8">
+      {/* the page, or in Agent view the graph an agent gets at this url: the css below hides the page */}
+      <div class="agent-view-page"><slot /></div>
+      <AgentView client:load />
+    </main>
+    <SiteFooter categories={categories} />
+    <ConfirmDialog client:load />
+    {/* the page's client: its graph, and its actions as WebMCP tools. islands share it (src/lib/client.ts) */}
+    <script>
+      import { getClient } from '@/lib/client'
+      getClient().connect()
+      // the devtools overlay (⌥A), in development only: the production build drops it
+      if (import.meta.env.DEV)
+        void import('@affordances/client/dev').then(({ mountDevtools }) => mountDevtools(getClient()))
+    </script>
+  </body>
+</html>

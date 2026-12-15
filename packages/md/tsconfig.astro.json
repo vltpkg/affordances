@@ -1,0 +1,6 @@
+{
+  // what astro-check reads: md's astro components and the tests that render them. the checker brings its own
+  // typescript (6, its peer), so md's tsc stays the root's
+  "extends": "../../tsconfig.base.json",
+  "include": ["src/astro", "test/frameworks"]
+}

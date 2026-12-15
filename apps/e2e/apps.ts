@@ -11,6 +11,10 @@ export type Feature =
   | 'ui'
   // the page registers its actions as WebMCP tools
   | 'webmcp'
+  // search results render on the server, so search works with JavaScript off
+  | 'ssr-search'
+  // the example's Agent view: a switch that shows the page's graph in place of the page
+  | 'agent-view'
 
 export type App = {
   // the workspace directory, from the repo root
@@ -24,15 +28,27 @@ export type App = {
   // the origin the app configured as its own, where md's llms files use it (written at build, they can't know the
   // serving port). without one, every absolute link in them must be on the origin the suite serves the app on
   canonicalOrigin?: string
+  // an origin the app configured itself (astro's site, md's site option), which build-time output such as a
+  // prerendered twin may name. any other localhost, 127.0.0.1 or sveltekit-prerender origin there is a bug
+  configuredOrigin?: string
 }
 
 export const apps: Record<string, App> = {
   'tanstack-start': {
     dir: 'apps/tanstack-start-example',
     port: 4410,
-    features: ['md', 'members', 'graph', 'ui', 'webmcp'],
+    features: ['md', 'members', 'graph', 'ui', 'webmcp', 'ssr-search', 'agent-view'],
     onDemand: ['/', '/products/heavyweight-tee', '/cart'],
     prerendered: [],
+  },
+  astro: {
+    dir: 'apps/astro-example',
+    port: 4411,
+    features: ['md', 'members', 'graph', 'ui', 'webmcp', 'ssr-search', 'agent-view'],
+    onDemand: ['/', '/cart', '/account/orders', '/products/heavyweight-tee'],
+    prerendered: ['/pages/about'],
+    // astro.config's site: build-time output (the prerendered twins) may name it
+    configuredOrigin: 'http://localhost:3003',
   },
 }
 

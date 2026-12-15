@@ -1,0 +1,184 @@
+---
+title: Getting started
+description: Add md and the page graph to an existing Astro app, from Markdown twins and prerendered pages to a page's state, actions and controls.
+---
+
+You need an Astro 7 app, on Node (`@astrojs/node`) or Cloudflare Workers. The steps below add md, which serves every page as Markdown, then [the page graph](#the-page-graph).
+
+## 1. Install
+
+<Install pkgs="@affordances/md" />
+
+## 2. Add the integration
+
+```js title="astro.config.mjs"
+import { md } from '@affordances/md/astro'
+import { defineConfig } from 'astro/config'
+
+export default defineConfig({
+  site: 'https://shop.example',
+  integrations: [md()],
+})
+```
+
+`site` gives `llms.txt` its links. Every other option is on [md on Astro](/docs/plugins/md/astro#options).
+
+## 3. Mark up a page
+
+md finds a page's content on its own. [Markers](/docs/plugins/md/markers) make it exact. On Astro, they're components from `@affordances/md/astro/components`, rendered on the server with no JavaScript:
+
+```astro title="src/pages/products/[slug].astro"
+---
+import { AgentText } from '@affordances/md/astro/components'
+---
+
+<AgentText md={product.variants.map((v) => v.sku).join(', ')}>
+  {product.variants.map((v) => <span>{v.sku}</span>)}
+</AgentText>
+```
+
+The Markdown says `TEE-S, TEE-M`, while people still see the swatches.
+
+## 4. Check it
+
+Build and preview the app, then ask for a page's twin:
+
+```bash
+curl localhost:4321/about.md
+```
+
+## Prerendered pages
+
+Astro prerenders pages by default. A prerendered page is a file the host serves without running your app, so md does its work at build, and some things a request would give it aren't there:
+
+- **Its twin** is written at build, beside its HTML: `about.md` for `/about`.
+- **Its `<head>`** gets `<link rel="alternate" type="text/markdown" href="/about.md">`, so an agent reading the page finds the twin.
+- **A `Link` header** only where the adapter serves the headers Astro gives each prerendered page (`adapterFeatures.staticHeaders`). `@astrojs/node` doesn't, so on Node the `<link>` tag is what agents find.
+- **No `Accept: text/markdown`:** the host serves the HTML file before any code runs. Agents use the `.md` URL.
+- **No request:** the twin is converted from the built HTML, so it's the same for everyone. A page whose Markdown depends on who's asking, such as a cart, needs `export const prerender = false`.
+
+A page rendered on demand gets all of these from md's middleware: its twin at its own URL, `Accept: text/markdown`, the `Link` header, and your `src/middleware.ts` running for the twin as for the page, so a page gated there is gated for its Markdown too.
+
+Written at build, `llms.txt` and `llms-full.txt` can only link on-demand pages, without their text. A site whose pages are mostly on demand serves both on demand instead, from `src/pages/llms.txt.ts` and `llms-full.txt.ts` with md's handlers (see [md on Astro](/docs/plugins/md/astro)).
+
+## The page graph
+
+The graph gives each page's state and actions to agents at the page's own URL, and registers them as WebMCP tools in the browser. A person's own controls call the same actions, in UI mode.
+
+### Add the integration
+
+<Install pkgs="@affordances/astro @affordances/client zod" />
+
+```js title="astro.config.mjs"
+import { affordances } from '@affordances/astro/integration'
+import { md } from '@affordances/md/astro'
+import { defineConfig } from 'astro/config'
+
+export default defineConfig({
+  site: 'https://shop.example',
+  integrations: [affordances({ name: 'Acme Store' }), md()],
+})
+```
+
+Your server code imports `createAffordances`, `context` and `redirect` from `@affordances/astro`:
+
+```ts title="src/lib/affordances.ts"
+import { createAffordances } from '@affordances/astro'
+
+// a browser sends the sid cookie; an agent can send Authorization: Bearer <sid>
+const auth = (request: Request) => {
+  const id = request.headers.get('cookie')?.match(/(?:^|;\s*)sid=([^;]+)/)?.[1]
+  return id ? { id } : null
+}
+
+export const { defineAction, defineState } = createAffordances<{ id: string }>({ auth })
+```
+
+### Describe a page
+
+Beside a page, `_cart.state.ts` says what an agent sees and `_cart.actions.ts` what it can do. The `_` prefix keeps Astro from routing them. A page with a graph renders on demand, `export const prerender = false`: a prerendered page is a file, which can't answer an agent, so one with state or actions files fails the build, naming the fix.
+
+```ts title="src/pages/_cart.actions.ts"
+import { z } from 'zod'
+import { defineAction } from '@/lib/affordances'
+import { removeFromCart } from '@/lib/cart'
+import cart from './_cart.state'
+
+export const removeItem = defineAction({
+  name: 'removeItem',
+  // the page's own button calls it, in UI mode
+  ui: true,
+  description: 'Remove an item from the cart.',
+  input: z.object({ sku: z.string() }),
+  state: cart,
+  expose: 'session',
+  run: ({ sku }, ctx) => removeFromCart(ctx.session!.id, sku),
+})
+```
+
+In `run` or a state loader, `context()` from `@affordances/astro` is the current request's `APIContext`, for its cookies: `ensureSession(context().cookies)`. It works through AsyncLocalStorage, so Cloudflare Workers need the `nodejs_compat` flag.
+
+### Wire the controls
+
+Astro's islands are isolated, so there's no provider to wrap them. One client per page, from `@affordances/client`, loads the graph and registers the tools; the layout's script connects it, and every island imports the same module:
+
+```ts title="src/lib/client.ts"
+import { createAffordancesClient, type AffordancesClient } from '@affordances/client'
+
+let client: AffordancesClient | undefined
+
+export const getClient = () =>
+  (client ??= createAffordancesClient({ path: location.pathname + location.search }))
+```
+
+```astro title="src/layouts/Base.astro"
+<script>
+  import { getClient } from '@/lib/client'
+  getClient().connect()
+</script>
+```
+
+An island calls an action with `{ via: 'ui' }`, and marks the control with `affordance()`, for agents that read the DOM. The client refetches the graph after every call, so an island that renders from its store follows the change:
+
+```tsx title="src/islands/remove.tsx"
+import { affordance } from '@affordances/client'
+import { getClient } from '@/lib/client'
+
+export const Remove = ({ sku }: { sku: string }) => (
+  <form
+    {...affordance('removeItem', { sku })}
+    action={() => getClient().call('removeItem', { sku }, { via: 'ui' })}
+  >
+    <button>Remove</button>
+  </form>
+)
+```
+
+### UI mode
+
+A person's call runs under a server action's rules, with no confirm, only for an action declared `ui: true`, and only from the site's own pages. Any other action, or a call from elsewhere, gets agent rules. The site's own origin comes from `affordances({ origin })`, then `AFFORDANCES_ORIGIN`, then `site`, then the request's URL. Set one in production: Astro on Node trusts a request's Host only when it matches `security.allowedDomains`.
+
+A preview deploy's URL changes with each deploy, so a configured `site` sends a preview's in-page calls to agent rules. `affordances({ origin: false })` ignores `site` there. [md on Astro](/docs/plugins/md/astro) lists the origin md's links name, which differs on purpose.
+
+### Check it
+
+Build and start the app, then ask for a page as an agent would:
+
+```bash
+curl -H 'Accept: application/vnd.affordances+json' localhost:4321/cart
+```
+
+The response is the page's [graph](/docs/concepts/state). A call goes to the same URL:
+
+```bash
+curl localhost:4321/products/heavyweight-tee \
+  -H 'Content-Type: application/vnd.affordances+json' \
+  -d '{ "action": "addToCart", "input": { "sku": "TEE-BLK-M" } }'
+```
+
+## Next
+
+- [md on Astro](/docs/plugins/md/astro): on-demand pages, the llms files' options, and `astro dev`.
+- [Markers](/docs/plugins/md/markers): all five, and what each does to the Markdown.
+- [Conversion](/docs/plugins/md/conversion): what md keeps and drops from a page.
+- [Expose](/docs/concepts/expose): choose who may call each action, and which need a person's approval.
