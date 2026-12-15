@@ -254,3 +254,165 @@ test('setHandlers swaps both handlers for calls already registered as tools', as
   expect(onDelta).toHaveBeenCalledOnce()
   expect(first).not.toHaveBeenCalled()
 })
+
+// the endpoint, as P1-graph answers: the same shapes in both modes, and a header saying which one ran
+const endpointAnswering = (mode: 'ui' | 'agent', body: object) =>
+  vi.fn(async (url: string, init: RequestInit = {}) => {
+    if (init.method !== 'POST') return graphResponse(url)
+    return Response.json(body, { headers: { 'x-affordances-via': mode } })
+  })
+
+test('decision 8, pinned: a WebMCP tool never sends the UI marker, a confirmed retry included', async () => {
+  const affordances = createAffordancesClient({ path: '/checkout', confirm: async () => true })
+  affordances.connect()
+  await settle()
+  // a snapshot: each call reloads the graph, which registers the tools again
+  for (const [name, tool] of Array.from(tools))
+    await tool.execute(name === 'lookup' ? {} : { sku: 'M' }, {})
+  // three tools (notify isn't available): addToCart and lookup post once, placeOrder twice (then its confirmed retry)
+  expect(posts()).toHaveLength(4)
+  expect(JSON.parse(posts().at(-1)!.body as string)).toMatchObject({ confirm: true })
+  for (const post of posts()) expect(post.headers).not.toHaveProperty('x-affordances-via')
+  // the positive control: the same client's UI call does send it
+  await affordances.call('addToCart', { sku: 'M' }, { via: 'ui' })
+  expect(posts().at(-1)!.headers).toHaveProperty('x-affordances-via', 'ui')
+})
+
+test('a UI call the server ran under agent rules warns once in development, and never retries with confirm', async () => {
+  vi.stubGlobal(
+    'fetch',
+    (fetchMock = endpointAnswering('agent', {
+      ok: false,
+      error: { code: 'confirm_required', message: 'Order 1 item' },
+    })),
+  )
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const confirm = vi.fn(async () => true)
+  const affordances = createAffordancesClient({ path: '/checkout', confirm })
+  const delta = await affordances.call('placeOrder', {}, { via: 'ui' })
+  await affordances.call('placeOrder', {}, { via: 'ui' })
+  expect(delta.error?.code).toBe('confirm_required')
+  expect(confirm).not.toHaveBeenCalled()
+  expect(posts()).toHaveLength(2)
+  expect(warn).toHaveBeenCalledOnce()
+  expect(warn.mock.calls[0]![0]).toContain("UI mode wasn't admitted")
+  warn.mockRestore()
+})
+
+test('in a production build the fallback stays quiet', async () => {
+  vi.stubEnv('NODE_ENV', 'production')
+  vi.stubGlobal('fetch', (fetchMock = endpointAnswering('agent', { ok: true })))
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await createAffordancesClient({ path: '/cart' }).call('removeItem', { sku: 'M' }, { via: 'ui' })
+  expect(warn).not.toHaveBeenCalled()
+  warn.mockRestore()
+  vi.unstubAllEnvs()
+})
+
+test('a UI call in UI mode never asks to confirm; with onDelta, the app follows the redirect', async () => {
+  vi.stubGlobal(
+    'fetch',
+    (fetchMock = endpointAnswering('ui', { ok: true, redirect: '/account/orders' })),
+  )
+  const assign = vi.fn()
+  vi.stubGlobal('location', { assign, origin: 'http://localhost:3000' })
+  const confirm = vi.fn(async () => true)
+  const onDelta = vi.fn()
+  await createAffordancesClient({ path: '/checkout', confirm, onDelta }).call(
+    'placeOrder',
+    {},
+    { via: 'ui' },
+  )
+  expect(onDelta).toHaveBeenCalledWith({ ok: true, redirect: '/account/orders' })
+  // the app's onDelta owns navigation (as apps/example's router.push does), so the client doesn't go too
+  expect(assign).not.toHaveBeenCalled()
+  expect(confirm).not.toHaveBeenCalled()
+})
+
+test('without onDelta, a UI redirect assigns the location; an agent call reports it and never follows it', async () => {
+  vi.stubGlobal('fetch', (fetchMock = endpointAnswering('ui', { ok: true, redirect: '/done' })))
+  const assign = vi.fn()
+  vi.stubGlobal('location', { assign, origin: 'http://localhost:3000' })
+  const affordances = createAffordancesClient({ path: '/checkout' })
+  await affordances.call('placeOrder', {}, { via: 'ui' })
+  expect(assign).toHaveBeenCalledWith('/done')
+  assign.mockClear()
+  expect((await affordances.call('placeOrder', {})).redirect).toBe('/done')
+  expect(assign).not.toHaveBeenCalled()
+})
+
+test("a call can name another page's action: it goes to that page's endpoint", async () => {
+  const affordances = createAffordancesClient({
+    path: '/cart',
+    endpoint: (path) => `/api${path}`,
+  })
+  await affordances.call('subscribe', { email: 'a@b.co' }, { via: 'ui', path: '/' })
+  await affordances.call('removeItem', { sku: 'M' }, { via: 'ui' })
+  expect(posts().map((p) => p.url)).toEqual(['/api/', '/api/cart'])
+})
+
+test('a named page must resolve to this site: what the url parser makes of it is checked, and nothing else is sent', async () => {
+  const affordances = createAffordancesClient({ path: '/cart' })
+  for (const path of [
+    '/\t/evil.test',
+    '/\n/evil.test',
+    '/\r/x',
+    '/\t\\evil.test',
+    '\\evil.test',
+    '/\\evil.test',
+    '//evil.test',
+    'https://evil.test/',
+    'https:evil.test',
+    ' /x',
+    'evil.test/',
+    '',
+    'javascript:alert(1)',
+    '/a\u0000b',
+    '/a\u007fb',
+    // dot segments resolve after the origin is fixed: these keep this origin with the pathname //evil.test/x
+    '/.//evil.test/x',
+    '/..//evil.test/x',
+    '/%2e%2e//evil.test/x',
+  ])
+    await expect(affordances.call('subscribe', {}, { via: 'ui', path })).rejects.toThrow(
+      "call's path must be a path on this site",
+    )
+  expect(posts()).toEqual([])
+  // same-origin controls: an encoded slash stays a path segment, a query stays, a fragment isn't sent
+  await affordances.call('subscribe', {}, { via: 'ui', path: '/%2F/evil.test' })
+  await affordances.call('subscribe', {}, { via: 'ui', path: '/?from=footer#signup' })
+  await affordances.call('subscribe', {}, { via: 'ui', path: '/a/../b' })
+  expect(posts().map((p) => p.url)).toEqual(['/%2F/evil.test', '/?from=footer', '/b'])
+})
+
+// a UI call whose endpoint answers with this redirect
+const placeWith = async (redirect: string) => {
+  vi.stubGlobal('fetch', (fetchMock = endpointAnswering('ui', { ok: true, redirect })))
+  await createAffordancesClient({ path: '/checkout' }).call('placeOrder', {}, { via: 'ui' })
+}
+
+test("a named page's final url, after the app's endpoint mapping, must still be this site", async () => {
+  const offsite = createAffordancesClient({
+    path: '/cart',
+    endpoint: (path) => `https://evil.test${path}`,
+  })
+  await expect(offsite.call('subscribe', {}, { via: 'ui', path: '/' })).rejects.toThrow(
+    "call's path must be a path on this site",
+  )
+  const prefixed = createAffordancesClient({
+    path: '/cart',
+    endpoint: (path) => `/api/graph${path}`,
+  })
+  await prefixed.call('subscribe', {}, { via: 'ui', path: '/' })
+  expect(posts().map((p) => p.url)).toEqual(['/api/graph/'])
+})
+
+test('the client follows only an http(s) redirect on its own', async () => {
+  const assign = vi.fn()
+  vi.stubGlobal('location', { assign, origin: 'http://localhost:3000' })
+  for (const redirect of ['javascript:alert(1)', 'data:text/html,x', 'mailto:a@b.c'])
+    await placeWith(redirect)
+  expect(assign).not.toHaveBeenCalled()
+  await placeWith('https://pay.example/x')
+  expect(assign).toHaveBeenCalledWith('https://pay.example/x')
+})

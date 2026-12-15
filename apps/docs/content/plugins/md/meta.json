@@ -2,6 +2,7 @@
   "title": "Markdown",
   "pages": [
     "setup",
+    "tanstack-start",
     "markers",
     "conversion",
     "markdown-file",

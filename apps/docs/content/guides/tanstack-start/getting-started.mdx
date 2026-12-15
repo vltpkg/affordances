@@ -1,0 +1,207 @@
+---
+title: Getting started
+description: Add Affordances to an existing TanStack Start app, from the Vite plugin and request middleware to a page's state, actions and controls.
+---
+
+You need a TanStack Start app, and zod 4 (or any schema library that implements Standard Schema and Standard JSON Schema). The steps below set up one page.
+
+## 1. Install
+
+<Install pkgs="@affordances/tanstack-start @affordances/react zod" />
+
+## 2. Add the Vite plugin
+
+The plugin reads the route tree TanStack Router generates, finds each route's state and actions files, and writes the manifest. List it beside `tanstackStart()`:
+
+```ts title="vite.config.ts"
+import { affordances } from '@affordances/tanstack-start/vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import viteReact from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+export default defineConfig({
+  plugins: [tanstackStart(), affordances({ name: 'My app' }), viteReact()],
+})
+```
+
+`name` is what agents see in `/.well-known/affordances.json`. The plugin writes `.affordances/manifest.ts`, again whenever a state or actions file changes in `vite dev`. It's generated, so leave it out of git:
+
+```text title=".gitignore"
+.affordances
+```
+
+## 3. Add the request middleware
+
+The middleware answers agents at each page's own URL: its graph, its action calls, and `/.well-known/affordances.json`. Every other request passes through untouched. A page whose route has a graph also gets a `Link` header pointing at it.
+
+```ts title="src/start.ts"
+import { affordances } from '@affordances/tanstack-start/server'
+import { createMiddleware, createStart } from '@tanstack/react-start'
+
+const graph = createMiddleware({ type: 'request' }).server(affordances())
+
+export const startInstance = createStart(() => ({ requestMiddleware: [graph] }))
+```
+
+It runs inside Start's request, so an action's `auth` and `run` can use Start's `getCookie` and `setCookie`.
+
+## 4. Share your session
+
+A session is whatever your `auth` resolver returns for a request. Define it once, and both your own controls and agents use it:
+
+```ts title="src/lib/affordances.ts"
+import { createAffordances } from '@affordances/tanstack-start'
+import { sessionFrom } from '@/lib/auth'
+
+export const { defineAction, defineState } = createAffordances({
+  auth: (request) => sessionFrom(request),
+})
+```
+
+## 5. Describe a page
+
+Beside a route file, `-<route>.state.ts` returns what the page shows, and `-<route>.actions.ts` defines what can be done on it. For `src/routes/guestbook.tsx`:
+
+```ts title="src/routes/-guestbook.state.ts"
+import { defineState } from '@/lib/affordances'
+import { entries } from '@/lib/db'
+
+export default defineState(async () => ({ entries: await entries.list() }))
+```
+
+```ts title="src/routes/-guestbook.actions.ts"
+import { z } from 'zod'
+import { defineAction } from '@/lib/affordances'
+import { entries } from '@/lib/db'
+import guestbook from './-guestbook.state'
+
+export const sign = defineAction({
+  name: 'sign',
+  description: 'Add a message to the guestbook',
+  input: z.object({ name: z.string().min(1), message: z.string().max(280) }),
+  state: guestbook,
+  expose: 'public',
+  ui: true,
+  effects: ['entries'],
+  run: (input) => entries.add(input),
+})
+```
+
+`ui: true` lets your own page's controls call `sign` in [UI mode](#ui-mode). Declare it on exactly the actions your UI calls, and leave it off the rest: an action your page never calls shouldn't be reachable under a server action's rules.
+
+The `-` prefix is TanStack Router's ignore prefix, so the router never takes these files for routes. A dynamic route's files keep its name: `products/$slug.tsx` has `products/-$slug.state.ts`.
+
+The page's loader can read the same data the state returns: call the function your state calls, from a server function or the loader.
+
+## 6. Add the provider
+
+`AffordancesProvider` loads each page's graph in the browser, registers its actions as WebMCP tools, and gives your controls `call`. Put it in the root route, under the router:
+
+```tsx title="src/routes/__root.tsx"
+import { AffordancesProvider } from '@affordances/react'
+import { Outlet, useRouter, useRouterState } from '@tanstack/react-router'
+
+const RootLayout = () => {
+  const router = useRouter()
+  const path = useRouterState({ select: (s) => s.location.pathname + s.location.searchStr })
+  return (
+    <AffordancesProvider
+      path={path}
+      onDelta={async (delta) => {
+        // rerun the loaders, so the page shows the change, then follow a redirect
+        await router.invalidate()
+        if (delta.redirect) await router.navigate({ href: delta.redirect })
+      }}
+    >
+      <Outlet />
+    </AffordancesProvider>
+  )
+}
+```
+
+`onDelta` runs after every call, yours and agents'. Without it, an http(s) redirect from your own control is followed with `location.assign`, and nothing reruns the loaders.
+
+## 7. Wire the controls
+
+A person's control calls the action with `{ via: 'ui' }`. Wrap it in `<Affordance>` so agents that read the DOM, and the devtools, know which control does what:
+
+```tsx title="src/routes/guestbook.tsx"
+import { Affordance, useAffordances } from '@affordances/react'
+
+const Guestbook = () => {
+  const { call } = useAffordances()
+  return (
+    <Affordance name="sign">
+      <form action={(data) => call('sign', Object.fromEntries(data), { via: 'ui' })}>
+        <input name="name" />
+        <textarea name="message" />
+        <button>Sign</button>
+      </form>
+    </Affordance>
+  )
+}
+```
+
+`<Affordance>` renders no box of its own (`display: contents`) and adds `data-affordances-action="sign"` around the form. Pass `input` for values the control already fixes, such as the product a button adds: `<Affordance name="addToCart" input={{ sku }}>`.
+
+`call` resolves to the action's [delta](/docs/concepts/deltas). A refusal comes back as `{ ok: false, error }` rather than throwing, so show `error.message` where the person will see it.
+
+## UI mode
+
+A call with `{ via: 'ui' }` asks for UI mode: the rules a Next.js server action runs under. The action runs whether or not it has `expose`, and its guard, `confirm` and rate limit don't apply. Input is still validated, and `run` gets the session from your `auth`.
+
+**Only actions declared `ui: true` get UI mode.** The default is `false`. An action without it, called with `{ via: 'ui' }`, runs under the agent rules, exactly as an agent's call would. So declare `ui: true` on the actions your controls call, and only those.
+
+**Only the site's own pages get UI mode.** The endpoint admits a call that the browser marks `Sec-Fetch-Site: same-origin`, or, from a browser that doesn't send that header, one whose `Origin` is the site's own. Anything else runs under the agent rules: a call from another site, a `same-site` page, `Origin: null`, or a call with neither header. It isn't refused for asking. The response's `x-affordances-via` header says which mode ran. In development, the client warns once when a call from your controls ran under the agent rules.
+
+**What that means for your actions:**
+
+- **The UI path is as reachable as a server action.** Any script running on your own pages can call it.
+- **The same-origin check stops other sites (CSRF).** It doesn't stop a client that already holds the user's credentials.
+- **`expose`, guards, `confirm` and rate limits are agent-path policy.** Anything that must always hold, such as stock at the moment of purchase or who owns the order, belongs in `run`, or in a check `run` calls.
+- **`ctx.via` is a claim, never an authorization signal.**
+- **`confirm` binds agents, not the page.** It binds agents using the page's WebMCP tools, and anything calling over HTTP from outside the page. It doesn't bind script running in the page, which can call the UI path, the same as it can call a Next.js server action.
+
+## Origin
+
+The site's own origin, for UI mode's check, is the request URL's origin by default: the one its `Host` header names. That works on most hosts, in `vite dev` and in production alike.
+
+**Set the public origin** with `affordances({ origin })` in `src/start.ts`, or `AFFORDANCES_ORIGIN`:
+
+```bash
+AFFORDANCES_ORIGIN=https://shop.example node .output/server/index.mjs
+```
+
+- **Required behind a proxy that rewrites `Host`.** The request URL is then the internal one, which never matches the browser's `Origin`. No forwarded header is read, `x-forwarded-host` included.
+- **Recommended on a server a private network can reach.** With an origin configured, a call's `Origin` must be sent and match it, which refuses a page reached through a rebound hostname.
+
+This is stricter than Next.js, whose server actions compare `Origin` with `x-forwarded-host`. In production without an origin set, the server logs one line suggesting it.
+
+## Check it
+
+Build and start the app, then ask for the page as an agent would:
+
+```bash
+curl -H 'Accept: application/vnd.affordances+json' localhost:3000/guestbook
+```
+
+The response is the page's [graph](/docs/concepts/state): its entities and the `sign` action with its input schema. Call the action at the same URL:
+
+```bash
+curl localhost:3000/guestbook \
+  -H 'Content-Type: application/vnd.affordances+json' \
+  -d '{ "action": "sign", "input": { "name": "Ada", "message": "Hello" } }'
+```
+
+The response is a [delta](/docs/concepts/deltas) with the new `entries`, and `x-affordances-via: agent`. The [CLI](/docs/reference/cli) does both with a readable summary:
+
+```bash
+vlx @affordances/cli open localhost:3000/guestbook
+vlx @affordances/cli call localhost:3000/guestbook sign --input '{"name":"Ada","message":"Hello"}'
+```
+
+## Next
+
+- [md on TanStack Start](/docs/plugins/md/tanstack-start): serve every page as Markdown too.
+- [Expose](/docs/concepts/expose): choose who may call each action, and which need a person's approval.
+- [React and WebMCP](/docs/guides/react): the provider, `<Affordance>` and the devtools.

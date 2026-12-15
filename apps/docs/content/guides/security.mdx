@@ -21,6 +21,18 @@ On Next.js, server actions protect themselves with an Origin check, but Affordan
 - A call with `Authorization: Bearer` is exempt, because a browser can't attach a bearer token to a cross-site request on its own.
 - A call with neither carries no ambient credentials, so there's nothing to forge.
 
+## UI mode
+
+Outside Next.js, your own controls call actions through the same endpoint, asking for UI mode with the `x-affordances-via: ui` header. UI mode runs an action under a server action's rules: no `expose`, guard, `confirm` or rate limit. So the endpoint grants it only to the site's own pages, and the header alone never does:
+
+- **Declared:** only an action with `ui: true` can run in UI mode. The default is `false`, and an undeclared action called with the header runs under the agent rules. Declare it on exactly the actions your own controls call.
+- **Admitted:** a call the browser marks `Sec-Fetch-Site: same-origin`, or, without that header, one whose `Origin` is the site's own.
+- **Configured origin:** where you set the site's public origin (on TanStack Start, `origin` or `AFFORDANCES_ORIGIN`), `Origin` must be sent and match it.
+- **Never admitted:** `allowedOrigins`, `Sec-Fetch-Site: same-site` or `cross-site`, `Origin: null`, or a call with neither header. These run under the agent rules instead, with every check above.
+- **No forwarded header is read,** `x-forwarded-host` included. That's stricter than Next.js server actions; behind a proxy that rewrites `Host`, configure the public origin.
+
+Every response says which mode ran, in its `x-affordances-via` header. UI mode never answers with CORS headers.
+
 ## Order of checks
 
 Every agent call follows the same sequence and stops at the first failure: resolve the action, check Origin and `expose`, rate-limit, validate the input, run the guard, require confirmation, then run. Input is validated before the guard sees it, and the guard passes before `run` is called. See [Guards and confirm](/docs/concepts/guards#order).
@@ -38,5 +50,5 @@ An error thrown from `run` that isn't an `AffordancesError` is logged on the ser
 - **Authorization inside actions.** `session` says who is calling, not what they may touch. Check ownership in `run` as you would in any server code.
 - **What entities contain.** A graph must not include anything the HTML page wouldn't show the same user. The loader runs with the caller's session; use it.
 - **URLs.** Don't put personal data in paths or query strings. Graph URLs are page URLs, and they end up in logs.
-- **The UI path.** An action called from your own UI (on Next.js, a server action) validates input but doesn't evaluate the guard or `expose`. Enforce invariants that matter for people in `run`.
+- **The UI path.** An action called from your own UI (on Next.js, a server action; elsewhere, UI mode) validates input but doesn't evaluate the guard, `expose` or `confirm`. It's as reachable as a server action to any script on your pages, and the same-origin check stops other sites, not a client holding the user's credentials. Enforce invariants that matter for people in `run`. `ctx.via` is a claim, never an authorization signal.
 - **Bots.** Verified-agent and bot-protection checks, such as Vercel BotID, belong in `auth` or `rateLimit`. Affordances doesn't require one.

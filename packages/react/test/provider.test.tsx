@@ -161,3 +161,34 @@ test('no modelContext: nothing registers, nothing throws', async () => {
   await mount(<AffordancesProvider path="/products/tee">{null}</AffordancesProvider>)
   expect(tools.size).toBe(0)
 })
+
+test("a person's click calls with { via: 'ui' }: the marker goes, nothing confirms, onDelta gets the redirect", async () => {
+  vi.stubGlobal(
+    'fetch',
+    (fetchMock = vi.fn(async (_: string, init: RequestInit = {}) =>
+      init.method !== 'POST'
+        ? new Response(JSON.stringify(graph), { headers: { 'content-type': MEDIA_TYPE } })
+        : Response.json(
+            { ok: true, redirect: '/account/orders' },
+            { headers: { 'x-affordances-via': 'ui' } },
+          ),
+    )),
+  )
+  const onDelta = vi.fn()
+  const confirm = vi.fn(async () => true)
+  let call: ReturnType<typeof useAffordances>['call'] | undefined
+  const Probe = () => {
+    call = useAffordances().call
+    return null
+  }
+  await mount(
+    <AffordancesProvider path="/checkout" onDelta={onDelta} confirm={confirm}>
+      <Probe />
+    </AffordancesProvider>,
+  )
+  await act(async () => void (await call!('placeOrder', {}, { via: 'ui' })))
+  const post = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST')!
+  expect(post[1].headers).toHaveProperty('x-affordances-via', 'ui')
+  expect(onDelta).toHaveBeenCalledWith({ ok: true, redirect: '/account/orders' })
+  expect(confirm).not.toHaveBeenCalled()
+})

@@ -45,4 +45,6 @@ Input is always valid by the time the guard sees it, and the action never runs b
 
 ## The UI path
 
-When your own UI calls the action (on Next.js, as a server action), it validates the input and runs. It doesn't evaluate `guard` or check `expose`: those protect the agent path, and your UI already decides what to render. If a check must hold for people too, such as stock at the moment of purchase, enforce it inside `run` as well.
+When your own UI calls the action, it validates the input and runs. On Next.js that's a server action. Elsewhere, such as on [TanStack Start](/docs/guides/tanstack-start/getting-started#ui-mode), it's a call from your own page in UI mode, which the endpoint admits only for actions declared `ui: true` and only from the site's own pages. It doesn't evaluate `guard`, check `expose`, require `confirm` or apply the rate limit: those are agent-path policy, and your UI already decides what to render.
+
+The UI path is as reachable as a server action to any script running on your pages, and its same-origin check stops other sites, not a client that already holds the user's credentials. So if a check must hold for people too, such as stock at the moment of purchase, enforce it inside `run` as well. `ctx.via` says which path called, but it's a claim, never an authorization signal.

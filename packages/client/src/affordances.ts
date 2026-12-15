@@ -9,13 +9,18 @@ export type AffordancesState = {
 }
 
 export type CallOptions = {
-  // who's calling: 'ui' when a person's own control calls the action through the endpoint, not an agent. a claim the
-  // server records, never a trust signal
+  // 'ui' when a person's own control calls the action: it asks the endpoint for UI mode, which a same-origin browser
+  // call gets (a Next server action's rules: no expose, guard, confirm or rate limit). it only asks; the server decides,
+  // and says which mode ran. never sent by a WebMCP tool, which is an agent
   via?: 'ui'
+  // the page whose action this is: the current page by default. for a control every page shows, such as a footer's
+  // signup, whose action lives on one route ('/')
+  path?: string
 }
 
 export type AffordancesHandlers = {
-  // after every call, e.g. to refresh server-rendered UI (next: router.refresh)
+  // after every call, e.g. to refresh server-rendered UI and follow delta.redirect (next: router.refresh, router.push).
+  // without it, a UI call's redirect is followed with location.assign, as a server action's would be
   onDelta?: (delta: Delta) => void
   // asked before a `confirm` action runs; resolve true to go ahead. window.confirm by default
   confirm?: (message: string) => boolean | Promise<boolean>
@@ -48,8 +53,68 @@ export type AffordancesClient = {
 
 const ask = (message: string) => window.confirm(message)
 
-const post = (url: string, body: object, { via }: CallOptions) =>
-  fetch(url, {
+// a bundler replaces process.env.NODE_ENV in a production build; unbundled, there's no process, which counts as dev
+const development = () => {
+  try {
+    return process.env.NODE_ENV !== 'production'
+  } catch {
+    return true
+  }
+}
+
+// where a page is: the browser's own origin, or, with no location (a test, a server), a stand-in one
+const here = () => (typeof location === 'undefined' ? 'http://site.invalid' : location.origin)
+
+// a page a call names: resolved as the url parser resolves it, and refused unless it lands on this site. the string must
+// start with / and hold no backslash or control character, so nothing depends on what the parser drops or rewrites
+// (it reads \ as /, and strips tabs and line breaks, so /<tab>/host is //host). what's sent is the resolved path
+// and query, never the string itself
+const onThisSite = (path: string) => {
+  const refuse = () => {
+    throw new TypeError(
+      `call's path must be a path on this site, starting with /: ${JSON.stringify(path)}`,
+    )
+  }
+  // oxlint-disable-next-line no-control-regex -- the control characters are what this refuses
+  if (!path.startsWith('/') || /[\\\u0000-\u001f\u007f]/.test(path)) return refuse()
+  let url: URL
+  try {
+    url = new URL(path, here())
+  } catch {
+    return refuse()
+  }
+  // the parser normalizes dot segments after the origin is fixed, so /.//host keeps this origin with the pathname
+  // //host, which fetch reads as another host
+  return url.origin === here() && !url.pathname.startsWith('//')
+    ? url.pathname + url.search
+    : refuse()
+}
+
+// where a call to a named page goes, after the app's endpoint mapping: it must still be this site
+const sameOrigin = (target: string, path: string) => {
+  let origin: string | undefined
+  try {
+    origin = new URL(target, here()).origin
+  } catch {}
+  if (origin !== here())
+    throw new TypeError(
+      `call's path must be a path on this site, starting with /: ${JSON.stringify(path)}`,
+    )
+  return target
+}
+
+// a redirect the client follows on its own: http(s) only, relative or absolute; any other scheme is left unfollowed
+const isWeb = (url: string) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(url, here()).protocol)
+  } catch {
+    return false
+  }
+}
+
+// the endpoint answers both modes in the same shapes, and says in a header which one ran
+const post = async (url: string, body: object, { via }: CallOptions) => {
+  const response = await fetch(url, {
     method: 'POST',
     headers: {
       'content-type': MEDIA_TYPE,
@@ -57,7 +122,9 @@ const post = (url: string, body: object, { via }: CallOptions) =>
       ...(via && { 'x-affordances-via': via }),
     },
     body: JSON.stringify(body),
-  }).then((response) => response.json() as Promise<Delta>)
+  })
+  return { delta: (await response.json()) as Delta, ran: response.headers.get('x-affordances-via') }
+}
 
 export const createAffordancesClient = ({
   path: initialPath,
@@ -73,6 +140,7 @@ export const createAffordancesClient = ({
   // the live tool registrations: aborting unregisters every one
   let tools: AbortController | undefined
   let connected = false
+  let warned = false
 
   const set = (next: Partial<AffordancesState>) => {
     state = { ...state, ...next }
@@ -93,13 +161,27 @@ export const createAffordancesClient = ({
   }
 
   const call = async (action: string, input?: unknown, options: CallOptions = {}) => {
-    // the page this call is for: a person who navigates while deciding approved this page's action, not the next one's
-    const url = endpoint(path)
-    let delta = await post(url, { action, input }, options)
-    if (delta.error?.code === 'confirm_required' && (await confirm(delta.error.message)))
-      delta = await post(url, { action, input, confirm: true }, options)
+    // the page this call is for, fixed now: a person who navigates while deciding approved this page's action, not the
+    // next one's. a named page is sent as what it resolves to on this site, never as the string it was given
+    const url =
+      options.path === undefined
+        ? endpoint(path)
+        : sameOrigin(endpoint(onThisSite(options.path)), options.path)
+    const ui = options.via === 'ui'
+    let { delta, ran } = await post(url, { action, input }, options)
+    // a UI call never confirms: UI mode doesn't ask, and a call the server ran under agent rules instead is a
+    // misconfiguration to fix, not a prompt to answer
+    if (ui && ran === 'agent' && !warned && development()) {
+      warned = true
+      console.warn(
+        `[affordances] ${action}: the endpoint ran a UI call under agent rules (UI mode wasn't admitted), and the server log says why. Behind a proxy that rewrites Host, configure the site's public origin; where one is configured, it must be the origin this page was served from.`,
+      )
+    }
+    if (!ui && delta.error?.code === 'confirm_required' && (await confirm(delta.error.message)))
+      ({ delta } = await post(url, { action, input, confirm: true }, options))
     set({ lastDelta: delta })
-    onDelta?.(delta)
+    if (onDelta) onDelta(delta)
+    else if (ui && delta.redirect && isWeb(delta.redirect)) location.assign(delta.redirect)
     await load().catch(() => {})
     return delta
   }

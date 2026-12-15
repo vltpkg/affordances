@@ -1,0 +1,50 @@
+{
+  "name": "@affordances/tanstack-start",
+  "version": "0.5.2",
+  "private": true,
+  "description": "Affordances for TanStack Start: the page graph and agent actions at each page's own URL",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vltpkg/affordances.git",
+    "directory": "packages/tanstack-start"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@affordances/core": "workspace:*",
+    "@affordances/protocol": "workspace:*",
+    "oxc-parser": "^0.156.0"
+  },
+  "devDependencies": {
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@tanstack/react-router": ">=1.171",
+    "@tanstack/react-start": ">=1.170"
+  }
+}

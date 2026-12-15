@@ -15,7 +15,10 @@ export default defineConfig({
     cli: 'src/cli.ts',
     routes: 'src/next/markdown-routes.ts',
     server: 'src/server/index.ts',
+    'tanstack-start': 'src/tanstack-start/index.ts',
+    'tanstack-start-vite': 'src/tanstack-start/vite.ts',
   },
-  // the handler's routes import stays a package import, so the app's alias can replace it
-  external: ['@affordances/md/routes'],
+  // the handler's routes import stays a package import, so the app's alias can replace it; tanstack-start's build
+  // module is the app's, from md()'s vite plugin
+  external: ['@affordances/md/routes', 'virtual:affordances-md/tanstack-start'],
 })

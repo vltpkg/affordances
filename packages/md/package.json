@@ -53,6 +53,14 @@
       "types": "./dist/next-proxy.d.ts",
       "default": "./dist/next-proxy.js"
     },
+    "./tanstack-start": {
+      "types": "./dist/tanstack-start.d.ts",
+      "default": "./dist/tanstack-start.js"
+    },
+    "./tanstack-start/vite": {
+      "types": "./dist/tanstack-start-vite.d.ts",
+      "default": "./dist/tanstack-start-vite.js"
+    },
     "./routes": {
       "types": "./dist/routes.d.ts",
       "default": "./dist/routes.js"

@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
-import { createAffordances, createHandler } from '@affordances/core'
+import { AFFORDANCES, createAffordances, createHandler } from '@affordances/core'
 import { createClient } from '../src/client.ts'
 import { createServer } from '../src/server.ts'
 import { describeSite } from '../src/describe.ts'
@@ -177,4 +177,58 @@ test('describeSite renders inputs as signatures: required, optional, enums, arra
   expect(text).toContain('  - search(q: string) [public, read-only]')
   // descriptions and guards live in the page graph, not in every turn's prompt
   expect(text).not.toContain('Add a variant')
+})
+
+// pinned: an agent's call never asks for ui mode. on a site with ui mode on and its actions declared for the ui, its
+// cookie calls' Origin is the site's own, so a marker would be admitted
+const uiHandler = createHandler({
+  manifest: {
+    routes: {
+      '/': {
+        state: defineState(({ ctx }) => ({ cart: carts.get(ctx.session?.id ?? '') ?? 0 })),
+        actions: [
+          defineAction({ ...add[AFFORDANCES], ui: true, run: add[AFFORDANCES].run }),
+          defineAction({ ...order[AFFORDANCES], ui: true, run: order[AFFORDANCES].run }),
+        ],
+      },
+    },
+  },
+  ui: true,
+})
+test('the client never sends x-affordances-via, so every call runs under agent rules', async () => {
+  const sent: Headers[] = []
+  const via: (string | null)[] = []
+  const watched: typeof fetch = async (input, init) => {
+    sent.push(new Headers(init?.headers))
+    sessionCookie = ''
+    const response = await uiHandler(new Request(input, init))
+    if (sessionCookie) response.headers.append('set-cookie', sessionCookie)
+    if (init?.method === 'POST') via.push(response.headers.get('x-affordances-via'))
+    return response
+  }
+  const client = createClient(site, { fetch: watched })
+  await client.index()
+  await client.open('/')
+  await client.call('/', 'add', {})
+  await client.call('/', 'add', {})
+  expect(await client.call('/', 'order', {})).toMatchObject({ error: { code: 'confirm_required' } })
+  await client.call('/', 'order', {}, true)
+  expect(sent.length).toBe(6)
+  // the cookie calls send the site's own Origin, which is why the marker must never be there
+  expect(sent.some((headers) => headers.get('origin') === site)).toBe(true)
+  for (const headers of sent) expect(headers.has('x-affordances-via')).toBe(false)
+  expect(via).toEqual(['agent', 'agent', 'agent', 'agent'])
+  // the control: the same call with the marker would have run in ui mode
+  const marked = await uiHandler(
+    new Request(site, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/vnd.affordances+json',
+        origin: site,
+        'x-affordances-via': 'ui',
+      },
+      body: JSON.stringify({ action: 'order', input: {} }),
+    }),
+  )
+  expect(marked.headers.get('x-affordances-via')).toBe('ui')
 })

@@ -1,0 +1,16 @@
+{
+  "name": "@affordances/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-to-end suites for the framework examples, against each one's production build",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node run.ts",
+    "test:e2e:tanstack-start": "E2E_APP=tanstack-start playwright test"
+  },
+  "devDependencies": {
+    "@affordances/example-store": "workspace:*",
+    "@playwright/test": "^1.64.1"
+  }
+}

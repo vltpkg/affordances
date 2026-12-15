@@ -27,6 +27,8 @@ type Db = {
   carts: Map<string, CartItem[]>
   orders: Map<string, Order[]>
   nextOrder: number
+  // the newsletter's addresses: recorded, never mailed
+  subscribers?: Set<string>
 }
 
 const seed = (): Db => ({
@@ -235,3 +237,12 @@ export const placeOrder = (sid: string) => {
 }
 
 export const getOrders = (sid: string | null) => (sid && db.orders.get(sid)) || []
+
+// records an address for the newsletter, nothing more: the demo sends no mail. true when it's new
+export const subscribe = (email: string) => {
+  const subscribers = (db.subscribers ??= new Set())
+  const key = email.trim().toLowerCase()
+  const added = !subscribers.has(key)
+  subscribers.add(key)
+  return added
+}

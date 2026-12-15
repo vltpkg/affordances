@@ -5,4 +5,9 @@ export {
   type AffordancesContext,
   type AffordancesProviderProps,
 } from './provider.tsx'
-export { getModelContext, type ModelContext, type ModelContextTool } from '@affordances/client'
+export {
+  getModelContext,
+  type CallOptions,
+  type ModelContext,
+  type ModelContextTool,
+} from '@affordances/client'
